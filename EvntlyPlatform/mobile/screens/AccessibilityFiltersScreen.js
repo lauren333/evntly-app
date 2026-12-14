@@ -3,6 +3,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   ScrollView,
   TextInput,
@@ -11,6 +12,9 @@ import {
 } from "react-native";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import { Glass, ICE, WHITE, MAUVE, MAUVE_PLACEHOLDER } from "../components/Glass";
 
 // Accessibility filters
 const ACCESSIBILITY_FILTERS = [
@@ -21,6 +25,21 @@ const ACCESSIBILITY_FILTERS = [
 
 const API_URL = "http://127.0.0.1:5000/api";
 
+const FIELD_TINT = "rgba(42,159,204,0.08)";
+const SUBMIT_TINT = "rgba(42,159,204,0.9)";
+
+function IcyBackground() {
+  return (
+    <LinearGradient
+      colors={["#dff1f9", "#f2f9fc", "#ffffff"]}
+      locations={[0, 0.45, 1]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
 export default function AccessibilityFiltersScreen() {
   const [user, setUser] = useState(null);
   const [filters, setFilters] = useState([]);
@@ -29,12 +48,12 @@ export default function AccessibilityFiltersScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const navigation = useNavigation();
-  const route = useRoute();  
-  const firstTime = route.params?.firstTime; 
+  const route = useRoute();
+  const firstTime = route.params?.firstTime;
 
   useEffect(() => {
     const auth = getAuth();
-    const unsubscribe = onAuthStateChanged(auth, async (u) => { 
+    const unsubscribe = onAuthStateChanged(auth, async (u) => {
       if (u) {
         setUser(u);
         if (!firstTime) {
@@ -142,139 +161,150 @@ export default function AccessibilityFiltersScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0492c2" />
-        <Text>Loading your filters...</Text>
+        <IcyBackground />
+        <ActivityIndicator size="large" color={ICE} />
+        <Text style={styles.loadingText}>Loading your filters...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Select Accessibility Filters</Text>
-
-      <TextInput
-        style={styles.searchInput}
-        placeholder="Search filters..."
-        value={search}
-        onChangeText={handleSearch}
-      />
-
-      <View style={styles.preferencesGrid}>
-        {filteredFilters.map((item) => (
-          <TouchableOpacity
-            key={item}
-            style={[
-              styles.preferenceItem,
-              filters.includes(item) && styles.preferenceSelected,
-            ]}
-            onPress={() => toggleFilter(item)}
-          >
-            <Text
-              style={[
-                styles.preferenceText,
-                filters.includes(item) && styles.preferenceTextSelected,
-              ]}
-            >
-              {item}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <TouchableOpacity
-        style={styles.saveButton}
-        onPress={saveFilters}
-        disabled={saving}
+    <View style={styles.root}>
+      <IcyBackground />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.saveButtonText}>
-          {saving ? "Saving..." : "Save Filters"}
-        </Text>
-      </TouchableOpacity>
+        <Text style={styles.title}>Select Accessibility Filters</Text>
 
-      <TouchableOpacity
-        style={styles.exitButton}
-        onPress={handleExit}
-      >
-        <Text style={styles.exitButtonText}>Exit</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <Glass tint={FIELD_TINT} style={styles.searchField}>
+          <Ionicons name="search-outline" size={18} color={MAUVE_PLACEHOLDER} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search filters..."
+            placeholderTextColor={MAUVE_PLACEHOLDER}
+            value={search}
+            onChangeText={handleSearch}
+          />
+        </Glass>
+
+        <View style={styles.chipsWrap}>
+          {filteredFilters.map((item) => {
+            const selected = filters.includes(item);
+            return (
+              <TouchableOpacity
+                key={item}
+                activeOpacity={0.7}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => toggleFilter(item)}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                  {item}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Pressable
+          onPress={saveFilters}
+          disabled={saving}
+          style={({ pressed }) => [styles.saveWrap, pressed && { opacity: 0.85 }]}
+        >
+          <Glass interactive tint={SUBMIT_TINT} style={styles.button}>
+            <Text style={styles.saveText}>{saving ? "Saving..." : "Save Filters"}</Text>
+          </Glass>
+        </Pressable>
+
+        <Pressable
+          onPress={handleExit}
+          style={({ pressed }) => [styles.exitWrap, pressed && { opacity: 0.85 }]}
+        >
+          <Glass interactive tint={FIELD_TINT} style={styles.button}>
+            <Text style={styles.exitText}>Exit</Text>
+          </Glass>
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
+  loadingText: { marginTop: 12, fontSize: 15, color: MAUVE, opacity: 0.7 },
   container: {
     paddingTop: 80,
     paddingBottom: 60,
-    alignItems: "center",
-    backgroundColor: "#f9f9f9",
+    paddingHorizontal: 22,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
+    fontSize: 26,
+    fontWeight: "400",
+    letterSpacing: 0.3,
+    color: MAUVE,
     marginBottom: 20,
+  },
+  searchField: {
+    width: "100%",
+    height: 48,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 18,
   },
   searchInput: {
-    width: "80%",
-    padding: 10,
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 10,
-    marginBottom: 20,
-    backgroundColor: "#fff",
+    flex: 1,
+    height: 48,
+    marginLeft: 10,
+    fontSize: 16,
+    fontWeight: "400",
+    color: MAUVE,
   },
-  preferencesGrid: {
+  chipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
   },
-  preferenceItem: {
-    paddingVertical: 10,
+  chip: {
+    paddingVertical: 8,
     paddingHorizontal: 14,
-    margin: 6,
-    borderRadius: 20,
-    backgroundColor: "#ddd",
+    borderRadius: 16,
+    marginRight: 8,
+    marginBottom: 8,
+    backgroundColor: "rgba(42,159,204,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(42,159,204,0.28)",
   },
-  preferenceSelected: {
-    backgroundColor: "#0492c2",
+  chipSelected: {
+    backgroundColor: ICE,
+    borderColor: ICE,
   },
-  preferenceText: {
-    color: "#000",
-  },
-  preferenceTextSelected: {
-    color: "#fff",
-    fontWeight: "600",
-  },
-  saveButton: {
-    backgroundColor: "#0492c2",
-    paddingVertical: 14,
-    paddingHorizontal: 30,
-    borderRadius: 30,
-    marginTop: 30,
-    width: "70%",
+  chipText: { fontSize: 14, fontWeight: "400", color: MAUVE },
+  chipTextSelected: { color: WHITE, fontWeight: "500" },
+  saveWrap: { width: "100%", marginTop: 28 },
+  exitWrap: { width: "100%", marginTop: 12 },
+  button: {
+    height: 52,
+    borderRadius: 16,
+    justifyContent: "center",
     alignItems: "center",
   },
-  saveButtonText: {
-    color: "#fff",
-    fontWeight: "600",
+  saveText: {
     fontSize: 16,
+    fontWeight: "500",
+    letterSpacing: 0.5,
+    color: WHITE,
   },
-  exitButton: {
-    backgroundColor: "#b0b0b0",
-    paddingVertical: 14,
-    paddingHorizontal: 30,
-    borderRadius: 30,
-    marginTop: 15,
-    width: "70%",
-    alignItems: "center",
-  },
-  exitButtonText: {
-    color: "#fff",
-    fontWeight: "600",
+  exitText: {
     fontSize: 16,
+    fontWeight: "400",
+    letterSpacing: 0.5,
+    color: MAUVE,
   },
 });

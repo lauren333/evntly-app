@@ -1,12 +1,11 @@
 {
   "expo": {
     "name": "Evntly!",
-    "slug": "evntly!",
+    "slug": "evntly",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -22,13 +21,21 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "package": "com.team.evntly"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-mail-composer"
-    ]
+      "expo-mail-composer",
+      "expo-web-browser",
+      "@react-native-google-signin/google-signin"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "21c5bff8-6179-43b2-9c31-b4d09a5cba0a"
+      }
+    },
+    "owner": "boos-team"
   }
 }

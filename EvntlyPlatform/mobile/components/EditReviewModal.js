@@ -1,15 +1,37 @@
 import React, { useState, useEffect } from "react";
-import { View, ScrollView, TextInput, Text, TouchableOpacity, Modal } from "react-native";
+import {
+  View,
+  ScrollView,
+  TextInput,
+  Text,
+  TouchableOpacity,
+  Pressable,
+  Modal,
+  Platform,
+  StatusBar,
+  StyleSheet,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { Glass, ICE, WHITE, MAUVE, MAUVE_PLACEHOLDER } from "./Glass";
 
-const BLUE = "#0492c2";
 const API_URL = "http://127.0.0.1:5000/api";
+
+// Soft ice tint for panels, stronger ice for the primary button
+const FIELD_TINT = "rgba(42,159,204,0.08)";
+const SUBMIT_TINT = "rgba(42,159,204,0.9)";
 
 export default function EditReviewModal({ visible, onClose, review, user, onUpdate, onDelete, eventId, city, eventName }) {
   const [nameInput, setNameInput] = useState(review?.username || user?.displayName || "");
   const [commentInput, setCommentInput] = useState(review?.comment || "");
   const [rating, setRating] = useState(review?.rating || 0);
   const [reviewTitle, setReviewTitle] = useState(review?.title || "");
+
+  // Safe area insets (padded manually because SafeAreaView is unreliable inside Modal)
+  const insets = useSafeAreaInsets();
+  const topInset =
+    insets.top > 0 ? insets.top : Platform.OS === "ios" ? 54 : StatusBar.currentHeight || 24;
 
   // Sync state whenever review changes or modal opens
   useEffect(() => {
@@ -42,7 +64,7 @@ export default function EditReviewModal({ visible, onClose, review, user, onUpda
           }),
         });
         data = await res.json();
-        
+
         if (data.review && onUpdate) {
           onUpdate(data.review);
         }
@@ -57,7 +79,7 @@ export default function EditReviewModal({ visible, onClose, review, user, onUpda
             username: nameInput,
             title: reviewTitle,
             city,
-            event_name: eventName, 
+            event_name: eventName,
           }),
         });
         data = await res.json();
@@ -94,64 +116,189 @@ export default function EditReviewModal({ visible, onClose, review, user, onUpda
   };
 
   return (
-    <Modal visible={visible} animationType="slide">
-      <View style={{ flex: 1, backgroundColor: "#fff", padding: 20, paddingTop: 50 }}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 20 }}>
-            <Text style={{ fontSize: 20, fontWeight: "300" }}>{review ? "Edit Review" : "Add Review"}</Text>
-            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#777" /></TouchableOpacity>
-          </View>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <View style={styles.container}>
+        {/* Pale icy backdrop */}
+        <LinearGradient
+          colors={["#dff1f9", "#f2f9fc", "#ffffff"]}
+          locations={[0, 0.45, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
 
-          <TextInput
-            placeholder="Review Title"
-            value={reviewTitle}
-            onChangeText={setReviewTitle}
-            style={styles.input}
-          />
-
-          <TextInput
-            placeholder="Your Name"
-            value={nameInput}
-            onChangeText={setNameInput}
-            style={styles.input}
-          />
-
-          <View style={{ flexDirection: "row", marginVertical: 12 }}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <TouchableOpacity key={i} onPress={() => setRating(i + 1)}>
-                <Ionicons name={i < rating ? "star" : "star-outline"} size={28} color="#000" style={{ marginRight: 6 }} />
+        <View style={[styles.safeArea, { paddingTop: topInset, paddingBottom: insets.bottom }]}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <View style={styles.header}>
+              <Text style={styles.headerText}>{review ? "Edit review" : "Add review"}</Text>
+              <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel="Close">
+                <Ionicons name="close" size={24} color={MAUVE} />
               </TouchableOpacity>
-            ))}
-          </View>
+            </View>
 
-          <TextInput
-            placeholder="Write your review..."
-            value={commentInput}
-            onChangeText={setCommentInput}
-            multiline
-            style={[styles.input, { height: 120 }]}
-          />
+            <Text style={styles.sectionLabel}>Details</Text>
+            <Glass tint={FIELD_TINT} style={styles.panel}>
+              <TextInput
+                placeholder="Review title"
+                placeholderTextColor={MAUVE_PLACEHOLDER}
+                value={reviewTitle}
+                onChangeText={setReviewTitle}
+                style={styles.input}
+              />
+              <View style={styles.divider} />
+              <TextInput
+                placeholder="Your name"
+                placeholderTextColor={MAUVE_PLACEHOLDER}
+                value={nameInput}
+                onChangeText={setNameInput}
+                style={styles.input}
+              />
+            </Glass>
 
-          <TouchableOpacity onPress={handleSubmit} style={styles.addButton}>
-            <Text style={styles.addButtonText}>Submit</Text>
-          </TouchableOpacity>
+            <Text style={styles.sectionLabel}>Rating</Text>
+            <Glass tint={FIELD_TINT} style={[styles.panel, styles.ratingPanel]}>
+              <Text style={styles.ratingText}>{rating ? `${rating} of 5` : "Tap to rate"}</Text>
+              <View style={styles.starsRow}>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <TouchableOpacity key={i} onPress={() => setRating(i + 1)} hitSlop={4}>
+                    <Ionicons
+                      name={i < rating ? "star" : "star-outline"}
+                      size={24}
+                      color={ICE}
+                      style={{ marginLeft: 6 }}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </Glass>
 
-          {review && (
-            <TouchableOpacity onPress={handleDelete} style={styles.deleteButton}>
-              <Ionicons name="trash-outline" size={24} color="#fff" />
-              <Text style={styles.deleteButtonText}>Delete Review</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
+            <Text style={styles.sectionLabel}>Your review</Text>
+            <Glass tint={FIELD_TINT} style={styles.panel}>
+              <TextInput
+                placeholder="Write your review..."
+                placeholderTextColor={MAUVE_PLACEHOLDER}
+                value={commentInput}
+                onChangeText={setCommentInput}
+                multiline
+                style={[styles.input, styles.commentInput]}
+              />
+            </Glass>
+
+            <Pressable
+              onPress={handleSubmit}
+              style={({ pressed }) => [styles.submitWrap, pressed && { opacity: 0.85 }]}
+            >
+              <Glass interactive tint={SUBMIT_TINT} style={styles.submitButton}>
+                <Text style={styles.submitText}>Submit</Text>
+              </Glass>
+            </Pressable>
+
+            {review && (
+              <Pressable
+                onPress={handleDelete}
+                style={({ pressed }) => [styles.deleteWrap, pressed && { opacity: 0.85 }]}
+              >
+                <Glass interactive tint={FIELD_TINT} style={styles.deleteButton}>
+                  <Ionicons name="trash-outline" size={18} color={MAUVE} />
+                  <Text style={styles.deleteButtonText}>Delete review</Text>
+                </Glass>
+              </Pressable>
+            )}
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   );
 }
 
-const styles = {
-  input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 10, marginBottom: 10, fontWeight: "300" },
-  addButton: { backgroundColor: "#eee", padding: 12, borderRadius: 8, alignItems: "center", marginTop: 10 },
-  addButtonText: { color: BLUE, fontWeight: "500" },
-  deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: BLUE, padding: 12, borderRadius: 8, marginTop: 12 },
-  deleteButtonText: { color: "#fff", fontWeight: "500", marginLeft: 8 },
-};
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  safeArea: { flex: 1 },
+  scroll: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 40 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  headerText: {
+    fontSize: 26,
+    fontWeight: "400",
+    letterSpacing: 0.3,
+    color: MAUVE,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: MAUVE,
+    opacity: 0.55,
+    marginTop: 22,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  panel: {
+    width: "100%",
+    borderRadius: 18,
+  },
+  input: {
+    height: 52,
+    paddingHorizontal: 18,
+    fontSize: 16,
+    fontWeight: "400",
+    color: MAUVE,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(74,68,83,0.14)",
+    marginHorizontal: 18,
+  },
+  ratingPanel: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    height: 52,
+  },
+  ratingText: { fontSize: 16, fontWeight: "400", color: MAUVE },
+  starsRow: { flexDirection: "row", alignItems: "center" },
+  commentInput: {
+    height: 140,
+    paddingTop: 16,
+    textAlignVertical: "top",
+  },
+  submitWrap: { width: "100%", marginTop: 28 },
+  submitButton: {
+    height: 52,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  submitText: {
+    fontSize: 16,
+    fontWeight: "500",
+    letterSpacing: 0.5,
+    color: WHITE,
+  },
+  deleteWrap: { width: "100%", marginTop: 12 },
+  deleteButton: {
+    height: 52,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteButtonText: {
+    fontSize: 16,
+    fontWeight: "400",
+    letterSpacing: 0.5,
+    color: WHITE === undefined ? MAUVE : MAUVE,
+    marginLeft: 8,
+  },
+});

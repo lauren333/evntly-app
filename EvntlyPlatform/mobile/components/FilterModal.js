@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, Image, Dimensions, StyleSheet, ScrollView } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import alcFreeIcon from '../assets/alcfree.png';
+import React from "react";
+import {
+  View,
+  Text,
+  Modal,
+  Pressable,
+  Image,
+  Dimensions,
+  StyleSheet,
+  ScrollView,
+} from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
+import alcFreeIcon from "../assets/alcfree.png";
+import { Glass, ICE, MAUVE } from "./Glass"; // adjust if your helper lives elsewhere
 
-const BLUE = "#0492c2";
+const CHIP_OFF = "rgba(255,255,255,0.6)";
 
 export default function FilterModal({
   visible,
@@ -16,30 +27,19 @@ export default function FilterModal({
   setFilterFamily,
   savedEvents = [],
   selectedCities = [],
-  selectedCategories = [],         
-  setSelectedCategories,           
+  selectedCategories = [],
+  setSelectedCategories,
   setSelectedCities,
   showLocation = true,
-  savedEventsPage = false, 
-  availableCities = [],      
-  availableCategories = [],  
+  savedEventsPage = false,
+  availableCities = [],
+  availableCategories = [],
   selectedDateFilter,
-  setSelectedDateFilter, 
+  setSelectedDateFilter,
 }) {
-  const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+  const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
-  const eventsForFilter = savedEvents;  
-
-  // // Get all distinct cities
-  // const allCities = Array.from(new Set(savedEvents.map(ev => ev.venue?.city).filter(Boolean))).sort();
-
-  // // Get all distinct categories
-  // const allCategories = Array.from(
-  //   new Set(
-  //     eventsForFilter.flatMap(ev => ev.categories || []).filter(Boolean)
-  //   )
-  // ).sort();
-  const allCities = availableCities;         // passed from SavedEventsScreen
+  const allCities = availableCities; // passed from SavedEventsScreen
   const allCategories = availableCategories; // passed from SavedEventsScreen
 
   const dateOptions = [
@@ -48,19 +48,16 @@ export default function FilterModal({
     "This Week",
     "Next Week",
     "This Weekend",
-    "This Month"
+    "This Month",
   ];
+
   const toggleDateFilter = (option) => {
-    if (selectedDateFilter === option) {
-      setSelectedDateFilter(null);
-    } else {
-      setSelectedDateFilter(option);
-    }
+    setSelectedDateFilter(selectedDateFilter === option ? null : option);
   };
 
   const toggleCity = (city) => {
     if (selectedCities.includes(city)) {
-      setSelectedCities(selectedCities.filter(c => c !== city));
+      setSelectedCities(selectedCities.filter((c) => c !== city));
     } else {
       setSelectedCities([...selectedCities, city]);
     }
@@ -68,347 +65,252 @@ export default function FilterModal({
 
   const toggleCategory = (category) => {
     if (selectedCategories.includes(category)) {
-      setSelectedCategories(selectedCategories.filter(c => c !== category));
+      setSelectedCategories(selectedCategories.filter((c) => c !== category));
     } else {
       setSelectedCategories([...selectedCategories, category]);
     }
   };
 
   const toTitleCase = (str) => {
-    if (!str) return '';
+    if (!str) return "";
     return str
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' ');
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(" ");
   };
 
-//   return (
-//     <Modal animationType="slide" transparent={true} visible={visible} onRequestClose={onClose}>
-//       <View style={styles.modalOverlay}>
-//         <View style={[styles.modalContent, { maxHeight: SCREEN_HEIGHT * 0.85 }]}>
+  const Chip = ({ label, selected, onPress }) => (
+    <Pressable
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: selected ? ICE : CHIP_OFF }]}
+    >
+      <Text style={{ color: selected ? "#fff" : MAUVE, fontWeight: "500" }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 
-//           {/* Top-right Clear All button */}
-//           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 }}>
-//             <TouchableOpacity
-//               onPress={() => {
-//                 setFilterWheelchair(false);
-//                 setFilterSober(false);
-//                 setFilterFamily(false);
-//                 if (showLocation) {
-//                   setSelectedCities([]);
-//                 }
-//                 setSelectedCategories([]);
-//                 setSelectedDateFilter(null);
-//               }}
-//               style={{ padding: 6 }}
-//             >
-//               <Text style={{ color: BLUE, fontWeight: '500' }}>Reset All Filters</Text>
-//             </TouchableOpacity>
-//           </View>
+  const IconToggle = ({ active, onPress, children }) => (
+    <Pressable onPress={onPress}>
+      <View
+        style={[styles.iconCircle, { backgroundColor: active ? ICE : CHIP_OFF }]}
+      >
+        {children}
+      </View>
+    </Pressable>
+  );
 
-//           {/* Accessibility Filters */}
-//           <Text style={styles.title}>Accessibility Filters</Text>
-//           <View style={styles.line} />
+  return (
+    <Modal
+      animationType="fade"
+      transparent={true}
+      visible={visible}
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={[styles.modalContent, { maxHeight: SCREEN_HEIGHT * 0.85 }]}>
+          {/* frosted glass layers */}
+          <BlurView intensity={70} tint="light" style={StyleSheet.absoluteFill} />
+          <Glass tint="rgba(255,255,255,0.3)" style={StyleSheet.absoluteFill} />
 
-//           <View style={styles.iconRow}>
-//             <TouchableOpacity onPress={() => setFilterWheelchair(prev => !prev)}>
-//               <View style={[styles.iconCircle, { backgroundColor: filterWheelchair ? BLUE : "#ecececff" }]}>
-//                 <MaterialCommunityIcons
-//                   name="wheelchair-accessibility"
-//                   size={30}
-//                   color={filterWheelchair ? '#fff' : '#000'}
-//                 />
-//               </View>
-//             </TouchableOpacity>
+          {/* TOP BAR - Reset stays fixed */}
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => {
+                setFilterWheelchair(false);
+                setFilterSober(false);
+                setFilterFamily(false);
+                if (showLocation) {
+                  setSelectedCities([]);
+                }
+                setSelectedCategories([]);
+                setSelectedDateFilter(null);
+              }}
+              style={{ padding: 6 }}
+            >
+              <Text style={styles.resetText}>Reset All Filters</Text>
+            </Pressable>
+          </View>
 
-//             <TouchableOpacity onPress={() => setFilterSober(prev => !prev)}>
-//               <View style={[styles.iconCircle, { backgroundColor: filterSober ? BLUE : "#ecececff" }]}>
-//                 <Image source={alcFreeIcon} style={{ width: 25, height: 25 }} resizeMode="contain" />
-//               </View>
-//             </TouchableOpacity>
-
-//             <TouchableOpacity onPress={() => setFilterFamily(prev => !prev)}>
-//               <View style={[styles.iconCircle, { backgroundColor: filterFamily ? BLUE : "#ecececff" }]}>
-//                 <MaterialCommunityIcons
-//                   name="human-male-female-child"
-//                   size={30}
-//                   color={filterFamily ? '#fff' : '#000'}
-//                 />
-//               </View>
-//             </TouchableOpacity>
-//           </View>
-
-//           {/* Location Section */}
-//           {showLocation && allCities.length > 0 && (
-//             <>
-//               <Text style={styles.title}>Set Location</Text>
-//               <View style={styles.line} />
-//               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-//                 {allCities.map(city => {
-//                   const selected = selectedCities.includes(city);
-//                   return (
-//                     <TouchableOpacity
-//                       key={city}
-//                       onPress={() => toggleCity(city)}
-//                       style={{
-//                         paddingHorizontal: 12,
-//                         paddingVertical: 6,
-//                         margin: 4,
-//                         borderRadius: 12,
-//                         backgroundColor: selected ? BLUE : '#ecececff',
-//                       }}
-//                     >
-//                       <Text style={{ color: selected ? '#fff' : '#000' }}>{toTitleCase(city)}</Text>
-//                     </TouchableOpacity>
-//                   );
-//                 })}
-//               </View>
-//             </>
-//           )}
-
-//           {/* Categories Section */}
-//           {allCategories.length > 0 && (
-//             <>
-//               <Text style={styles.title}>Set Categories</Text>
-//               <View style={styles.line} />
-//               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-//                 {allCategories.map(category => {
-//                   const selected = selectedCategories.includes(category);
-//                   return (
-//                     <TouchableOpacity
-//                       key={category}
-//                       onPress={() => toggleCategory(category)}
-//                       style={{
-//                         paddingHorizontal: 12,
-//                         paddingVertical: 6,
-//                         margin: 4,
-//                         borderRadius: 12,
-//                         backgroundColor: selected ? BLUE : '#ecececff',
-//                       }}
-//                     >
-//                       <Text style={{ color: selected ? '#fff' : '#000' }}>{toTitleCase(category)}</Text>
-//                     </TouchableOpacity>
-//                   );
-//                 })}
-//               </View>
-              
-//             </>
-//           )}
-//           {/* Date Section */}
-//           <Text style={styles.title}>Set Date</Text>
-//           <View style={styles.line} />
-
-//           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-//             {dateOptions.map(option => {
-//               const selected = selectedDateFilter === option;
-
-//               return (
-//                 <TouchableOpacity
-//                   key={option}
-//                   onPress={() => toggleDateFilter(option)}
-//                   style={{
-//                     paddingHorizontal: 12,
-//                     paddingVertical: 6,
-//                     margin: 4,
-//                     borderRadius: 12,
-//                     backgroundColor: selected ? BLUE : '#ecececff',
-//                   }}
-//                 >
-//                   <Text style={{ color: selected ? '#fff' : '#000' }}>
-//                     {option}
-//                   </Text>
-//                 </TouchableOpacity>
-//               );
-//             })}
-//           </View>
-
-//           {/* Close button at bottom */}
-//           <TouchableOpacity style={[styles.cancelButton, { marginTop: 10 }]} onPress={onClose}>
-//             <Text style={[styles.cancelText, { color: BLUE }]}>Close</Text>
-//           </TouchableOpacity>
-
-//         </View>
-//       </View>
-//     </Modal>
-//   );
-// }
-
-return (
-  <Modal animationType="slide" transparent={true} visible={visible} onRequestClose={onClose}>
-    <View style={styles.modalOverlay}>
-      <View style={[styles.modalContent, { maxHeight: SCREEN_HEIGHT * 0.85 }]}>
-
-        {/* TOP BAR - Reset stays fixed */}
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 }}>
-          <TouchableOpacity
-            onPress={() => {
-              setFilterWheelchair(false);
-              setFilterSober(false);
-              setFilterFamily(false);
-              if (showLocation) {
-                setSelectedCities([]);
-              }
-              setSelectedCategories([]);
-              setSelectedDateFilter(null);
-            }}
-            style={{ padding: 6 }}
+          {/* SCROLLABLE CONTENT */}
+          <ScrollView
+            style={{ flexShrink: 1 }}
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={{ color: BLUE, fontWeight: '500' }}>
-              Reset All Filters
-            </Text>
-          </TouchableOpacity>
-        </View>
+            {/* Accessibility Filters */}
+            <Text style={styles.title}>Accessibility Filters</Text>
+            <View style={styles.line} />
 
-        {/* SCROLLABLE CONTENT */}
-        <ScrollView showsVerticalScrollIndicator={false}>
-
-          {/* Accessibility Filters */}
-          <Text style={styles.title}>Accessibility Filters</Text>
-          <View style={styles.line} />
-
-          <View style={styles.iconRow}>
-            <TouchableOpacity onPress={() => setFilterWheelchair(prev => !prev)}>
-              <View style={[styles.iconCircle, { backgroundColor: filterWheelchair ? BLUE : "#ecececff" }]}>
+            <View style={styles.iconRow}>
+              <IconToggle
+                active={filterWheelchair}
+                onPress={() => setFilterWheelchair((prev) => !prev)}
+              >
                 <MaterialCommunityIcons
                   name="wheelchair-accessibility"
                   size={30}
-                  color={filterWheelchair ? '#fff' : '#000'}
+                  color={filterWheelchair ? "#fff" : MAUVE}
                 />
-              </View>
-            </TouchableOpacity>
+              </IconToggle>
 
-            <TouchableOpacity onPress={() => setFilterSober(prev => !prev)}>
-              <View style={[styles.iconCircle, { backgroundColor: filterSober ? BLUE : "#ecececff" }]}>
-                <Image source={alcFreeIcon} style={{ width: 25, height: 25 }} resizeMode="contain" />
-              </View>
-            </TouchableOpacity>
+              <IconToggle
+                active={filterSober}
+                onPress={() => setFilterSober((prev) => !prev)}
+              >
+                <Image
+                  source={alcFreeIcon}
+                  style={{ width: 25, height: 25 }}
+                  resizeMode="contain"
+                />
+              </IconToggle>
 
-            <TouchableOpacity onPress={() => setFilterFamily(prev => !prev)}>
-              <View style={[styles.iconCircle, { backgroundColor: filterFamily ? BLUE : "#ecececff" }]}>
+              <IconToggle
+                active={filterFamily}
+                onPress={() => setFilterFamily((prev) => !prev)}
+              >
                 <MaterialCommunityIcons
                   name="human-male-female-child"
                   size={30}
-                  color={filterFamily ? '#fff' : '#000'}
+                  color={filterFamily ? "#fff" : MAUVE}
                 />
-              </View>
-            </TouchableOpacity>
-          </View>
+              </IconToggle>
+            </View>
 
-          {/* Location */}
-          {showLocation && allCities.length > 0 && (
-            <>
-              <Text style={styles.title}>Set Location</Text>
-              <View style={styles.line} />
-
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-                {allCities.map(city => {
-                  const selected = selectedCities.includes(city);
-                  return (
-                    <TouchableOpacity
+            {/* Location */}
+            {showLocation && allCities.length > 0 && (
+              <>
+                <Text style={styles.title}>Set Location</Text>
+                <View style={styles.line} />
+                <View style={styles.chipRow}>
+                  {allCities.map((city) => (
+                    <Chip
                       key={city}
+                      label={toTitleCase(city)}
+                      selected={selectedCities.includes(city)}
                       onPress={() => toggleCity(city)}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        margin: 4,
-                        borderRadius: 12,
-                        backgroundColor: selected ? BLUE : '#ecececff',
-                      }}
-                    >
-                      <Text style={{ color: selected ? '#fff' : '#000' }}>
-                        {toTitleCase(city)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </>
-          )}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
 
-          {/* Categories */}
-          {allCategories.length > 0 && (
-            <>
-              <Text style={styles.title}>Set Categories</Text>
-              <View style={styles.line} />
-
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-                {allCategories.map(category => {
-                  const selected = selectedCategories.includes(category);
-                  return (
-                    <TouchableOpacity
+            {/* Categories */}
+            {allCategories.length > 0 && (
+              <>
+                <Text style={styles.title}>Set Categories</Text>
+                <View style={styles.line} />
+                <View style={styles.chipRow}>
+                  {allCategories.map((category) => (
+                    <Chip
                       key={category}
+                      label={toTitleCase(category)}
+                      selected={selectedCategories.includes(category)}
                       onPress={() => toggleCategory(category)}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        margin: 4,
-                        borderRadius: 12,
-                        backgroundColor: selected ? BLUE : '#ecececff',
-                      }}
-                    >
-                      <Text style={{ color: selected ? '#fff' : '#000' }}>
-                        {toTitleCase(category)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </>
-          )}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
 
-          {/* Date */}
-          <Text style={styles.title}>Set Date</Text>
-          <View style={styles.line} />
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-            {dateOptions.map(option => {
-              const selected = selectedDateFilter === option;
-
-              return (
-                <TouchableOpacity
+            {/* Date */}
+            <Text style={styles.title}>Set Date</Text>
+            <View style={styles.line} />
+            <View style={styles.chipRow}>
+              {dateOptions.map((option) => (
+                <Chip
                   key={option}
+                  label={option}
+                  selected={selectedDateFilter === option}
                   onPress={() => toggleDateFilter(option)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    margin: 4,
-                    borderRadius: 12,
-                    backgroundColor: selected ? BLUE : '#ecececff',
-                  }}
-                >
-                  <Text style={{ color: selected ? '#fff' : '#000' }}>
-                    {option}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                />
+              ))}
+            </View>
+          </ScrollView>
 
-        </ScrollView>
-
-        {/* FIXED FOOTER */}
-        <TouchableOpacity
-          style={[styles.cancelButton, { marginTop: 10 }]}
-          onPress={onClose}
-        >
-          <Text style={[styles.cancelText, { color: BLUE }]}>
-            Close
-          </Text>
-        </TouchableOpacity>
-
+          {/* FIXED FOOTER */}
+          <Pressable onPress={onClose} style={{ alignSelf: "stretch", marginTop: 10 }}>
+            <Glass
+              interactive
+              tint="rgba(255,255,255,0.35)"
+              style={styles.closeButton}
+            >
+              <Text style={styles.closeText}>Close</Text>
+            </Glass>
+          </Pressable>
+        </View>
       </View>
-    </View>
-  </Modal>
-);
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },
-  modalContent: { width: '100%', backgroundColor: '#fff', borderRadius: 20, padding: 20 },
-  title: { fontSize: 20, fontWeight: '500', color: '#000', marginBottom: 8, alignSelf: 'flex-start' },
-  line: { height: 1, backgroundColor: '#ccc', alignSelf: 'stretch', marginBottom: 20 },
-  iconRow: { flexDirection: 'row', justifyContent: 'space-around', width: '100%', marginBottom: 20 },
-  iconCircle: { width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center' },
-  cancelButton: { alignSelf: 'stretch', paddingVertical: 14, alignItems: 'center', backgroundColor: '#f1f1f1', borderRadius: 12 },
-  cancelText: { color: BLUE, fontWeight: '500', fontSize: 16 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(20,60,90,0.35)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    width: "90%",
+    borderRadius: 28,
+    padding: 22,
+    overflow: "hidden",
+  },
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 3,
+  },
+  resetText: {
+    color: ICE,
+    fontWeight: "500",
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: MAUVE,
+    marginBottom: 8,
+    alignSelf: "flex-start",
+  },
+  line: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(74,68,83,0.2)",
+    alignSelf: "stretch",
+    marginBottom: 18,
+  },
+  iconRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    width: "100%",
+    marginBottom: 22,
+  },
+  iconCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 14,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    margin: 4,
+    borderRadius: 14,
+  },
+  closeButton: {
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeText: {
+    color: ICE,
+    fontWeight: "500",
+    fontSize: 16,
+  },
 });

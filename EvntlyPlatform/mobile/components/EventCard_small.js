@@ -1,10 +1,10 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import alcFreeIcon from '../assets/alcfree.png';
-import AddToCalendarButton from './AddToCalendarButton';
-
-const BLUE = "#0492c2";
+import alcFreeIcon from "../assets/alcfree.png";
+import AddToCalendarButton from "./AddToCalendarButton";
+import { ICE, MAUVE } from "./Glass";
+import { formatEventDateRange } from "../utils/formatDate";
 
 export default function EventCardSmall({ event, onPress, selectedDate }) {
   if (!event) return null;
@@ -15,71 +15,177 @@ export default function EventCardSmall({ event, onPress, selectedDate }) {
   const endDate = event.end_date || startDate;
 
   const nonEmptyAccessibility = Array.isArray(event?.accessibility)
-    ? event.accessibility.filter(i => i && i.trim() !== "")
+    ? event.accessibility.filter((i) => i && i.trim() !== "")
     : [];
 
-  return (
-    <TouchableOpacity 
-      onPress={onPress} 
-      activeOpacity={0.8} 
-      style={styles.card} 
-    >
-      <View style={styles.left}>
-        {time ? <Text style={styles.time}>{time}</Text> : <Text style={styles.noTime}>All day</Text>}
-      </View>
+  const has = (...tags) => tags.some((t) => nonEmptyAccessibility.includes(t));
 
-      <View style={styles.right}>
-        <Text style={styles.title}>{event.title}</Text>
-        <Text style={styles.meta}>{city}</Text>
-          {startDate && (
-            endDate && endDate !== startDate
-              ? <Text style={styles.duration}>{startDate} → {endDate}</Text>
-              : <Text style={styles.duration}>{startDate}</Text>
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.wrapper, pressed && { opacity: 0.9 }]}
+    >
+      <View style={styles.card}>
+        <View style={styles.left}>
+          {time ? (
+            <Text style={styles.time}>{time}</Text>
+          ) : (
+            <Text style={styles.noTime}>All day</Text>
+          )}
+        </View>
+
+        <View style={styles.right}>
+          <Text style={styles.title}>{event.title}</Text>
+          {/* {!!city && (
+            <View style={styles.infoRow}>
+              <MaterialCommunityIcons
+                name="map-marker-outline"
+                size={14}
+                color="rgba(74,68,83,0.65)"
+              />
+              <Text style={styles.meta}>{city}</Text>
+            </View>
+          )} */}
+          {!!city && (
+            <Text style={styles.city}>{city}</Text>
           )}
 
+          {!!(event.venue?.name || event.location_name) && (
+            <View style={styles.infoRow}>
+              <MaterialCommunityIcons
+                name="map-marker-outline"
+                size={12}
+                color={ICE}
+              />
+              <Text style={styles.meta} numberOfLines={1}>
+                {event.venue?.name || event.location_name}
+              </Text>
+            </View>
+          )}
 
-        <View style={styles.accessibilityIcons}>
-          {nonEmptyAccessibility.includes('wheelchair_accessible') || nonEmptyAccessibility.includes('accesible_silla_ruedas') ? (
-            <MaterialCommunityIcons name="wheelchair-accessibility" size={16} color={BLUE} style={{ marginRight: 5 }} />
-          ) : null}
-          {nonEmptyAccessibility.includes('sober_friendly') || nonEmptyAccessibility.includes('ambiente_sobrio') ? (
-            <Image source={alcFreeIcon} style={{ width: 16, height: 16, marginRight: 5 }} resizeMode="contain" />
-          ) : null}
-          {nonEmptyAccessibility.includes('family_friendly') || nonEmptyAccessibility.includes('amigable_familia') ? (
-            <MaterialCommunityIcons name="human-male-female-child" size={16} color="#f38affff" style={{ marginRight: 5 }} />
-          ) : null}
+          {/* {startDate && (
+            <View style={styles.infoRow}>
+              <MaterialCommunityIcons
+                name="calendar-blank-outline"
+                size={13}
+                color="rgba(74,68,83,0.65)"
+              />
+              <Text style={styles.duration}>
+                {formatEventDateRange(
+                  startDate,
+                  endDate,
+                  event.language === "es"
+                )}
+              </Text>
+            </View>
+          )} */}
+
+          <View style={styles.accessibilityIcons}>
+            {has("wheelchair_accessible", "accesible_silla_ruedas") && (
+              <View style={styles.accessibilityPill}>
+                <MaterialCommunityIcons
+                  name="wheelchair-accessibility"
+                  size={14}
+                  color={ICE}
+                />
+              </View>
+            )}
+
+            {has("sober_friendly", "ambiente_sobrio") && (
+              <View style={styles.accessibilityPill}>
+                <Image
+                  source={alcFreeIcon}
+                  style={styles.soberIcon}
+                  resizeMode="contain"
+                />
+              </View>
+            )}
+
+            {has("family_friendly", "amigable_familia") && (
+              <View style={styles.accessibilityPill}>
+                <MaterialCommunityIcons
+                  name="human-male-female-child"
+                  size={14}
+                  color="#f38aff"
+                />
+              </View>
+            )}
+          </View>
         </View>
-      </View>
 
-      {/* Make sure this button does NOT trigger the card press */}
-      <AddToCalendarButton 
-        event={event} 
-        selectedDate={selectedDate} 
-        style={styles.calendarButton} 
-      />
-    </TouchableOpacity>
+        <AddToCalendarButton
+          event={event}
+          selectedDate={selectedDate}
+          style={styles.calendarButton}
+        />
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { 
-    flexDirection: "row", 
-    padding: 10, 
-    marginVertical: 4, 
-    borderRadius: 10, 
-    backgroundColor: "#fff", 
-    borderWidth: 1, 
-    borderColor: "#eee", 
-    alignItems: "flex-start", 
-    position: "relative" 
+  wrapper: {
+    marginVertical: 6,
   },
-  left: { width: 70, justifyContent: "flex-start", alignItems: "flex-start" },
-  time: { fontWeight: "600", color: "#333" },
-  noTime: { fontSize: 12, color: "#999" },
-  right: { flex: 1, paddingLeft: 10, paddingRight: 50 },
-  title: { fontWeight: "600", fontSize: 15 },
-  meta: { color: "#666", marginTop: 2, fontSize: 13 },
-  duration: { color: BLUE, fontSize: 12, marginTop: 2 },
-  accessibilityIcons: { flexDirection: "row", marginTop: 4 },
-  calendarButton: { position: "absolute", top: 10, right: 10, padding: 2 },
+  card: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    padding: 12,
+    shadowColor: "#2a6f93",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  left: {
+    width: 64,
+    justifyContent: "flex-start",
+    alignItems: "flex-start",
+  },
+  time: { fontWeight: "600", color: ICE, fontSize: 13 },
+  noTime: { fontSize: 12, color: "rgba(74,68,83,0.45)" },
+  right: { flex: 1, paddingLeft: 8, paddingRight: 44 },
+  title: { fontWeight: "600", fontSize: 15, color: MAUVE },
+  meta: { color: "rgba(74,68,83,0.65)", fontSize: 13 },
+  duration: { color: "rgba(74,68,83,0.65)", fontSize: 12 },
+  accessibilityIcons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    marginTop: 4,
+  },
+  accessibilityPill: {
+    width: 18,
+    height: 18,
+    borderRadius: 6,
+    backgroundColor: "rgba(42,159,204,0.09)",
+    borderWidth: 1,
+    borderColor: "rgba(42,159,204,0.10)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  city: {
+    marginTop: 2,
+    fontSize: 14,
+    color: "rgba(74,68,83,0.65)",
+    fontStyle: "italic",
+  },
+  soberIcon: {
+    width: 13,
+    height: 13,
+  },
+  calendarButton: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    padding: 2,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 3,
+  },
 });

@@ -1,47 +1,57 @@
 import React from "react";
-import { View, TextInput, StyleSheet } from "react-native";
+import { TextInput, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-
-const BLUE = "#0492c2";
+import { Glass, MAUVE, MAUVE_PLACEHOLDER } from "./Glass";
 
 export default function SearchBar({ query, onChangeQuery, placeholder = "Search..." }) {
   return (
-    <View style={styles.container}>
-      <Ionicons name="search" size={20} color="#888" style={{ marginLeft: 12 }} />
+    <Glass tint="rgba(255,255,255,0.5)" style={styles.container}>
+      <Ionicons
+        name="search"
+        size={18}
+        color="rgba(74,68,83,0.6)"
+        style={{ marginLeft: 14 }}
+      />
       <TextInput
         style={styles.input}
         placeholder={placeholder}
+        placeholderTextColor={MAUVE_PLACEHOLDER}
         value={query}
         onChangeText={onChangeQuery}
         returnKeyType="search"
         autoCapitalize="none"
+        autoCorrect={false}
+        selectionColor="#2a9fcc"
       />
-    </View>
+      {query?.length > 0 && (
+        <Pressable
+          onPress={() => onChangeQuery("")}
+          hitSlop={10}
+          style={{ paddingRight: 14 }}
+        >
+          <Ionicons name="close-circle" size={18} color="rgba(74,68,83,0.45)" />
+        </Pressable>
+      )}
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 10,
+    marginTop: 6,
+    marginBottom: 10,
+    marginHorizontal: 16,
+    height: 44,
+    borderRadius: 22,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    marginHorizontal: 16,
-    paddingHorizontal: 8,
-    paddingVertical: 9,
-    marginBottom: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
   },
   input: {
     flex: 1,
-    paddingHorizontal: 8,
-    fontSize: 16,
+    height: "100%",
+    paddingHorizontal: 10,
+    fontSize: 15,
     fontWeight: "300",
-    color: "#000",
+    color: MAUVE,
   },
 });

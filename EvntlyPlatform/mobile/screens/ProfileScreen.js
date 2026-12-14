@@ -4,14 +4,16 @@ import {
   Text,
   Image,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   StyleSheet,
   Platform,
   Alert,
   Modal,
-  Linking,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { auth, db } from "../firebase";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,8 +21,53 @@ import ReviewSection from "../components/ReviewSection";
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback } from 'react';
 import * as Clipboard from "expo-clipboard";
+import { Glass, ICE, WHITE, MAUVE } from "../components/Glass";
 
-const API_URL = "http://127.0.0.1:5000/api";  
+const API_URL = "http://127.0.0.1:5000/api";
+
+// Glass tints
+const FIELD_TINT = "rgba(42,159,204,0.08)";
+const SUBMIT_TINT = "rgba(42,159,204,0.9)";
+const BADGE_TINT = "rgba(255,255,255,0.55)";
+const DESTRUCTIVE = "#d9534f";
+
+// ---------------- SHEET HELPERS ----------------
+function ActionSheet({ visible, onClose, children }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.overlay} onPress={onClose}>
+        {/* Softly blurred backdrop */}
+        <BlurView
+          intensity={25}
+          tint="light"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        {/* Inner Pressable swallows taps so touching the card doesn't close it */}
+        <Pressable onPress={() => {}} style={styles.sheetWrap}>
+          <BlurView intensity={80} tint="light" style={styles.sheet}>
+            {children}
+          </BlurView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function SheetRow({ label, onPress, color = MAUVE, bold = false, disabled = false, last = false }) {
+  return (
+    <>
+      <Pressable
+        onPress={onPress}
+        disabled={disabled}
+        style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
+      >
+        <Text style={[styles.sheetRowText, { color }, bold && { fontWeight: "500" }]}>{label}</Text>
+      </Pressable>
+      {!last && <View style={styles.sheetDivider} />}
+    </>
+  );
+}
 
 export default function ProfileScreen({ navigation }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -39,99 +86,6 @@ export default function ProfileScreen({ navigation }) {
   const [userReviews, setUserReviews] = useState([]);
 
   // ---------------- FETCH USER DATA ----------------
-  // useEffect(() => {
-  //   const fetchUserData = async () => {
-  //     const user = auth.currentUser;
-  //     if (!user) {
-  //       navigation.replace("Login");
-  //       return;
-  //     }
-
-  //     setCurrentUser(user);
-  //     setUsername(user.displayName || user.email || "");
-  //     setJoinedDate(new Date(user.metadata.creationTime).toLocaleDateString());
-
-  //     // --- Load photo from Firestore ---
-  //     try {
-  //       const userDoc = await getDoc(doc(db, "users", user.uid));
-  //       if (userDoc.exists()) {
-  //         const data = userDoc.data();
-  //         if (data.photoBase64) setPhotoUri(data.photoBase64);
-  //       } else {
-  //         setPhotoUri(user.photoURL || null);
-  //       }
-  //     } catch (err) {
-  //       console.warn("Error fetching Firestore photo:", err);
-  //     }
-
-  //     // --- Fetch preferences from Flask backend ---
-  //     try {
-  //       const token = await user.getIdToken();
-  //       const res = await fetch(`${API_URL}/user/preferences`, {
-  //         method: "GET",
-  //         headers: { Authorization: `Bearer ${token}` },
-  //       });
-
-  //       const text = await res.text();
-  //       if (!text) return setPreferences([]);
-
-  //       const data = JSON.parse(text);
-  //       if (res.ok && data.preferences) {
-  //         setPreferences(data.preferences);
-  //       } else {
-  //         setPreferences([]);
-  //       }
-  //     } catch (err) {
-  //       console.error("Failed to fetch preferences:", err);
-  //       setPreferences([]);
-  //     }
-  //     // --- Fetch accessibility filters from Flask backend ---
-  //     try {
-  //       const token = await user.getIdToken();
-  //       const res = await fetch(`${API_URL}/user/accessibility-filters`, {
-  //         method: "GET",
-  //         headers: { Authorization: `Bearer ${token}` },
-  //       });
-
-  //       const text = await res.text();
-  //       if (!text) return setAccessibilityFilters([]);
-
-  //       const data = JSON.parse(text);
-  //       if (res.ok && data.filters) {
-  //         setAccessibilityFilters(data.filters);
-  //       } else {
-  //         setAccessibilityFilters([]);
-  //       }
-  //     } catch (err) {
-  //       console.error("Failed to fetch accessibility filters:", err);
-  //       setAccessibilityFilters([]);
-  //     }
-  //     // --- Fetch locations from Flask backend ---
-  //     try {
-  //       const token = await user.getIdToken();
-  //       const res = await fetch(`${API_URL}/user/location`, {
-  //         method: "GET",
-  //         headers: { Authorization: `Bearer ${token}` },
-  //       });
-
-  //       const text = await res.text();
-  //       if (!text) return setLocations([]);
-
-  //       const data = JSON.parse(text);
-  //       if (res.ok && data.location) {
-  //         setLocations(data.location);
-  //       } else {
-  //         setLocations([]);
-  //       }
-  //     } catch (err) {
-  //       console.error("Failed to fetch locations:", err);
-  //       setLocations([]);
-  //     }
-  //   };
-    
-
-  //   fetchUserData();
-  // }, [navigation]);
   useEffect(() => {
     const fetchUserData = async () => {
       const user = auth.currentUser;
@@ -256,6 +210,22 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
+  const removePhoto = async () => {
+    try {
+      await setDoc(
+        doc(db, "users", currentUser.uid),
+        { photoBase64: "" },
+        { merge: true }
+      );
+      setPhotoUri(null);
+      setEditingPhoto(false);
+      Alert.alert("Photo removed!");
+    } catch (err) {
+      console.error("Failed to remove photo:", err);
+      Alert.alert("Failed to remove photo");
+    }
+  };
+
   // ---------------- ACCOUNT HANDLERS ----------------
   const handleLogout = async () => {
     try {
@@ -312,217 +282,166 @@ export default function ProfileScreen({ navigation }) {
 
   // ---------------- UI ----------------
   return (
-    <View style={{ flex: 1, backgroundColor: "#f9f9f9ff" }}>
-      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: 60 }]}>
+    <View style={styles.root}>
+      {/* Pale icy backdrop */}
+      <LinearGradient
+        colors={["#dff1f9", "#f2f9fc", "#ffffff"]}
+        locations={[0, 0.45, 1]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <ScrollView
+        contentContainerStyle={[styles.container, { paddingBottom: 60 }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
           <View>
             <Text style={styles.username}>{username}</Text>
             <Text style={styles.joinedDate}>Joined: {joinedDate}</Text>
           </View>
-          <TouchableOpacity onPress={() => setSettingsVisible(true)}>
-            <Ionicons name="settings-outline" size={30} color="#000" />
-          </TouchableOpacity>
-        </View>
+          <View style={styles.headerActions}>
+          {/* Edit Profile - left */}
+          <Pressable
+            onPress={() => setProfileModalVisible(true)}
+            accessibilityLabel="Edit Profile"
+          >
+            <Glass interactive tint={FIELD_TINT} style={styles.settingsButton}>
+              <Ionicons name="create-outline" size={22} color={MAUVE} />
+            </Glass>
+          </Pressable>
 
+          {/* Settings - right */}
+          <Pressable
+            onPress={() => setSettingsVisible(true)}
+            accessibilityLabel="Settings"
+            style={({ pressed }) => (pressed ? styles.pressed : null)}
+          >
+            <Glass interactive tint={FIELD_TINT} style={styles.settingsButton}>
+              <Ionicons name="settings-outline" size={22} color={MAUVE} />
+            </Glass>
+          </Pressable>
+        </View>
+        </View>
         {/* Profile Image */}
-        <TouchableOpacity onPress={() => setEditingPhoto(true)} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => setEditingPhoto(true)}
+          activeOpacity={0.8}
+          style={styles.avatarWrap}
+        >
           <Image
             source={photoUri ? { uri: photoUri } : DEFAULT_PHOTO}
             style={styles.profileImage}
           />
+          <Glass tint={BADGE_TINT} style={styles.avatarBadge}>
+            <Ionicons name="camera-outline" size={16} color={MAUVE} />
+          </Glass>
         </TouchableOpacity>
-        {/* Photo Modal */}
-        <Modal
-          visible={editingPhoto}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setEditingPhoto(false)}
-        >
-          <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPressOut={() => setEditingPhoto(false)}
-          >
-            <View style={styles.photoModal}>
-              <TouchableOpacity style={styles.modalButton} onPress={pickImage}>
-                <Text style={styles.modalText}>Choose New Photo</Text>
-              </TouchableOpacity>
 
-              {newPhotoUri && (
-                <TouchableOpacity
-                  style={styles.modalButton}
-                  onPress={savePhoto}
-                  disabled={savingPhoto}
-                >
-                  <Text style={styles.modalText}>
-                    {savingPhoto ? "Saving..." : "Save Photo"}
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                style={styles.deleteButton}
-                onPress={async () => {
-                  try {
-                    await setDoc(
-                      doc(db, "users", currentUser.uid),
-                      { photoBase64: "" },
-                      { merge: true }
-                    );
-                    setPhotoUri(null);
-                    setEditingPhoto(false);
-                    Alert.alert("Photo removed!");
-                  } catch (err) {
-                    console.error("Failed to remove photo:", err);
-                    Alert.alert("Failed to remove photo");
-                  }
-                }}
-              >
-                <Text style={styles.modalText}>Remove Photo</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setEditingPhoto(false)}
-                style={styles.cancelButton}
-              >
-                <Text style={styles.modalText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal>
+        {/* Location */}
         <View style={styles.locationWrapper}>
           {location && location.length > 0 ? (
             location.map((loc, i) => (
-              <View key={i} style={styles.locationItem}>
-                <Ionicons name="location-sharp" size={21} color="#0492c2" />
+              <Glass key={i} tint={FIELD_TINT} style={styles.locationChip}>
+                <Ionicons name="location-outline" size={16} color={ICE} />
                 <Text style={styles.locationText}>{loc}</Text>
-              </View>
+              </Glass>
             ))
           ) : (
-            <Text style={{ color: "#555" }}>No locations set.</Text>
+            <Text style={styles.emptyText}>No locations set.</Text>
           )}
         </View>
-        <View style={styles.preferencesSection}>
-          <Text style={styles.sectionHeader}>Your Preferences</Text>
+
+        {/* Preferences */}
+        <Glass tint={FIELD_TINT} style={styles.panel}>
+          <Text style={styles.sectionLabel}>Your Preferences</Text>
           {preferences.length > 0 ? (
-            preferences.map((pref, i) => (
-              <Text key={i} style={styles.preferenceItem}>
-                • {pref}
-              </Text>
-            ))
+            <View style={styles.tagWrap}>
+              {preferences.map((pref, i) => (
+                <View key={i} style={styles.tag}>
+                  <Text style={styles.tagText}>{pref}</Text>
+                </View>
+              ))}
+            </View>
           ) : (
-            <Text style={{ color: "#555" }}>No preferences set.</Text>
+            <Text style={styles.emptyText}>No preferences set.</Text>
           )}
-        </View>
+        </Glass>
+
+        {/* Accessibility filters */}
         {accessibilityFilters.length > 0 && (
-          <View style={styles.preferencesSection}>
-            <Text style={styles.sectionHeader}>Accessibility Filters</Text>
-            {accessibilityFilters.map((filter, i) => (
-              <Text key={i} style={styles.preferenceItem}>• {filter}</Text>
-            ))}
-          </View>
+          <Glass tint={FIELD_TINT} style={styles.panel}>
+            <Text style={styles.sectionLabel}>Accessibility Filters</Text>
+            <View style={styles.tagWrap}>
+              {accessibilityFilters.map((filter, i) => (
+                <View key={i} style={styles.tag}>
+                  <Text style={styles.tagText}>{filter}</Text>
+                </View>
+              ))}
+            </View>
+          </Glass>
         )}
-        <TouchableOpacity
-          style={styles.preferencesButton}
-          onPress={() => setProfileModalVisible(true)}
-        >
-          <Text style={styles.preferencesText}>Edit Profile</Text>
-        </TouchableOpacity>
 
-        {/* Profile Edit Modal */}
-        <Modal
-          visible={profileModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setProfileModalVisible(false)}
-        >
-          <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPressOut={() => setProfileModalVisible(false)}
-          >
-            <View style={styles.photoModal}>
-              <TouchableOpacity
-                style={styles.modalButton}
-                onPress={() => {
-                  setProfileModalVisible(false);
-                  navigation.navigate("Preferences"); // Open preferences screen
-                }}
-              >
-                <Text style={styles.modalText}>Edit Event Preferences</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalButton}
-                onPress={() => {
-                  setProfileModalVisible(false);
-                  navigation.navigate("AccessibilityFilters");
-                }}
-              >
-                <Text style={styles.modalText}>Edit Accessibility Filters</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalButton}
-                onPress={() => {
-                  setProfileModalVisible(false);
-                  navigation.navigate("Location"); // Open location/city screen
-                }}
-              >
-                <Text style={styles.modalText}>Edit Default City</Text>
-              </TouchableOpacity>
+        {/* Photo sheet */}
+        <ActionSheet visible={editingPhoto} onClose={() => setEditingPhoto(false)}>
+          <SheetRow label="Choose New Photo" onPress={pickImage} />
+          {newPhotoUri && (
+            <SheetRow
+              label={savingPhoto ? "Saving..." : "Save Photo"}
+              onPress={savePhoto}
+              disabled={savingPhoto}
+              color={ICE}
+              bold
+            />
+          )}
+          <SheetRow label="Remove Photo" onPress={removePhoto} color={DESTRUCTIVE} />
+          <SheetRow label="Cancel" onPress={() => setEditingPhoto(false)} bold last />
+        </ActionSheet>
 
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setProfileModalVisible(false)}
-              >
-                <Text style={styles.modalText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal>
-        {/* Settings Modal */}
-        <Modal
-          visible={settingsVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSettingsVisible(false)}
-        >
-          <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPressOut={() => setSettingsVisible(false)}
-          >
-            <View style={styles.photoModal}>
-              <TouchableOpacity style={styles.modalButton} onPress={handleLogout}>
-                <Text style={styles.modalText}>Logout</Text>
-              </TouchableOpacity>
+        {/* Profile edit sheet */}
+        <ActionSheet visible={profileModalVisible} onClose={() => setProfileModalVisible(false)}>
+          <SheetRow
+            label="Edit Event Preferences"
+            onPress={() => {
+              setProfileModalVisible(false);
+              navigation.navigate("Preferences"); // Open preferences screen
+            }}
+          />
+          <SheetRow
+            label="Edit Accessibility Filters"
+            onPress={() => {
+              setProfileModalVisible(false);
+              navigation.navigate("AccessibilityFilters");
+            }}
+          />
+          <SheetRow
+            label="Edit Default City"
+            onPress={() => {
+              setProfileModalVisible(false);
+              navigation.navigate("Location"); // Open location/city screen
+            }}
+          />
+          <SheetRow label="Cancel" onPress={() => setProfileModalVisible(false)} bold last />
+        </ActionSheet>
 
-             <TouchableOpacity style={styles.modalButton} onPress={showContactInfo}>
-                <Text style={styles.modalText}>Contact Support</Text>
-              </TouchableOpacity>
+        {/* Settings sheet */}
+        <ActionSheet visible={settingsVisible} onClose={() => setSettingsVisible(false)}>
+          <SheetRow label="Logout" onPress={handleLogout} />
+          <SheetRow label="Contact Support" onPress={showContactInfo} />
+          <SheetRow label="Delete Account" onPress={handleDeleteAccount} color={DESTRUCTIVE} />
+          <SheetRow label="Cancel" onPress={() => setSettingsVisible(false)} bold last />
+        </ActionSheet>
 
-              <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteAccount}>
-                <Text style={styles.modalText}>Delete Account</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setSettingsVisible(false)}
-              >
-                <Text style={styles.modalText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal> 
-
-        <View style={{ width: "100%", marginTop: 60, padding: 16}}>
+        <View style={{ width: "100%", marginTop: 60, padding: 16 }}>
           <ReviewSection
             reviews={userReviews}
-            setReviews={setUserReviews} 
+            setReviews={setUserReviews}
             currentUserId={currentUser?.uid}
             showAddButton={true}
             user={currentUser}
-            genericMode={false} 
-            event={{ city: location?.[0] || "" }} 
+            genericMode={false}
+            event={{ city: location?.[0] || "" }}
             onUpdateReview={(updatedReview) => {
               setUserReviews(prev => {
                 const exists = prev.some(r => r._id === updatedReview._id);
@@ -545,84 +464,149 @@ export default function ProfileScreen({ navigation }) {
 
 // ---------------- STYLES ----------------
 const styles = StyleSheet.create({
-  locationWrapper: {
-    width: "87%",
-    marginTop: 0,
-  },
-  locationItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 6, 
-  },
-  locationText: {
-    fontWeight: "400",
-    color: "#333",
-    fontSize: 18, 
-    fontWeight: "500",
-  },
+  root: { flex: 1 },
   container: {
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 60 : 40,
     width: "100%",
   },
+  pressed: { opacity: 0.7 },
+
+  // Header
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    width: "90%",
+    width: "88%",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 24,
   },
-  username: { fontSize: 24, fontWeight: "500" },
-  joinedDate: { fontSize: 14, color: "#555" },
-  profileImage: { width: 150, height: 150, borderRadius: 75, marginBottom: 20 },
-  preferencesSection: { width: "85%", marginTop: 10, marginBottom: 10 },
-  sectionHeader: { fontSize: 18, fontWeight: "500", marginBottom: 8 },
-  preferenceItem: { color: "#333", fontSize: 16, marginBottom: 4 },
-  preferencesButton: {
-    marginTop: 10,
-    backgroundColor: "#0492c2",
-    padding: 12,
-    borderRadius: 25,
-    width: "60%",
+  username: { fontSize: 26, fontWeight: "400", letterSpacing: 0.3, color: MAUVE },
+  joinedDate: { fontSize: 13, color: MAUVE, opacity: 0.55, marginTop: 2 },
+  settingsButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
+    justifyContent: "center",
   },
-  preferencesText: { color: "#fff", fontWeight: "500" },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+
+  // Avatar
+  avatarWrap: { marginBottom: 22 },
+  profileImage: {
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    borderWidth: 3,
+    borderColor: WHITE,
+    shadowColor: ICE,
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  avatarBadge: {
+    position: "absolute",
+    right: 2,
+    bottom: 2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Location
+  locationWrapper: {
+    width: "88%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  locationChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    margin: 4,
+  },
+  locationText: { fontSize: 15, fontWeight: "400", color: MAUVE, marginLeft: 6 },
+  emptyText: { fontSize: 14, color: MAUVE, opacity: 0.55 },
+
+  // Panels
+  panel: {
+    width: "88%",
+    borderRadius: 18,
+    padding: 16,
+    marginTop: 12,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: MAUVE,
+    opacity: 0.55,
+    marginBottom: 10,
+  },
+  tagWrap: { flexDirection: "row", flexWrap: "wrap" },
+  tag: {
+    backgroundColor: "rgba(42,159,204,0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(42,159,204,0.28)",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  tagText: { fontSize: 14, fontWeight: "400", color: MAUVE },
+
+  // Edit profile button
+  editProfileWrap: { width: "88%", marginTop: 20 },
+  editProfileButton: {
+    height: 52,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
   },
-  photoModal: {
-    backgroundColor: "#fff",
-    width: "80%",
-    borderRadius: 20,
-    padding: 20,
+  editProfileText: {
+    fontSize: 16,
+    fontWeight: "500",
+    letterSpacing: 0.5,
+    color: WHITE,
+  },
+
+  // Frosted action sheets
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(40,60,80,0.18)",
+    justifyContent: "center",
     alignItems: "center",
   },
-  modalButton: {
-    width: "90%",
-    padding: 15,
-    backgroundColor: "#0492c2",
-    borderRadius: 15,
-    marginVertical: 6,
-    alignItems: "center",
+  sheetWrap: { width: "82%", maxWidth: 340 },
+  sheet: {
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: Platform.OS === "ios" ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.88)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.7)",
   },
-  deleteButton: {
-    width: "90%",
-    padding: 15,
-    backgroundColor: "#d9534f",
-    borderRadius: 15,
-    marginVertical: 6,
+  sheetRow: {
+    height: 54,
     alignItems: "center",
+    justifyContent: "center",
   },
-  cancelButton: {
-    width: "90%",
-    padding: 15,
-    backgroundColor: "#b0b0b0",
-    borderRadius: 15,
-    marginVertical: 6,
+  sheetRowPressed: { backgroundColor: "rgba(42,159,204,0.10)" },
+  sheetRowText: { fontSize: 17, fontWeight: "400" },
+  sheetDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(74,68,83,0.18)",
+    marginHorizontal: 16,
+  },
+  headerActions: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 10,
   },
-  modalText: { color: "#fff", fontWeight: "500", fontSize: 16 },
 });

@@ -1,59 +1,84 @@
 import React, { useState } from "react";
-import { View, TextInput, Text, Alert, Image, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { TextInput, Text, Alert, Image, TouchableOpacity, StyleSheet } from "react-native";
 import { auth, syncUserToMongoDB } from "../firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons"; 
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Glass,
+  GlassBackground,
+  GlassButton,
+  ICE,
+  ICE_TINT,
+  WHITE,
+  MAUVE,
+  MAUVE_PLACEHOLDER,
+} from "../components/Glass";
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
+  // FOR DEV PURPOSES ONLY - SKIP LOGIN (credentials come from .env)
+  // FOR DEV PURPOSES ONLY - SKIP LOGIN (credentials come from .env)
+  const handleDevSkipLogin = async () => {
+    const demoEmail = process.env.EXPO_PUBLIC_DEMO_EMAIL;
+    const demoPassword = process.env.EXPO_PUBLIC_DEMO_PASSWORD;
+
+    if (!demoEmail || !demoPassword) {
+      Alert.alert(
+        ".env not loaded",
+        `email: ${demoEmail ? "found" : "missing"}\npassword: ${demoPassword ? "found" : "missing"}`
+      );
+      return;
+    }
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, demoEmail, demoPassword);
+      await syncUserToMongoDB(userCredential.user);
+      navigation.replace("MainTabs", { screen: "Profile" });
+    } catch (error) {
+      Alert.alert("Dev login failed", error.message);
+    }
+  };
 
   const handleLogin = async () => {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
-
-      await syncUserToMongoDB(user);
-
+      await syncUserToMongoDB(userCredential.user);
       navigation.replace("MainTabs", { screen: "Profile" });
-
     } catch (error) {
       Alert.alert("Login failed", error.message);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={['#0492c2', '#00c6ff']}
-        style={styles.logoContainer}
-      >
-        <Image
-          source={require("../assets/logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-      </LinearGradient>
+    <GlassBackground style={styles.container}>
+      <Image
+        source={require("../assets/logo.png")}
+        style={styles.logo}
+        resizeMode="contain"
+      />
 
       <Text style={styles.headerText}>Login</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      {/* Password input with eye icon toggle */}
-      <View style={styles.passwordContainer}>
+      <Glass style={styles.field}>
         <TextInput
-          style={styles.inputPassword}
+          style={styles.input}
+          placeholder="Email"
+          placeholderTextColor={MAUVE_PLACEHOLDER}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+      </Glass>
+
+      <Glass style={styles.field}>
+        <TextInput
+          style={[styles.input, { paddingRight: 54 }]}
           placeholder="Password"
+          placeholderTextColor={MAUVE_PLACEHOLDER}
           value={password}
           secureTextEntry={!showPassword}
           onChangeText={setPassword}
@@ -65,128 +90,72 @@ export default function LoginScreen({ navigation }) {
           <Ionicons
             name={showPassword ? "eye" : "eye-off"}
             size={24}
-            color="#0492c2"
+            color={ICE}
           />
         </TouchableOpacity>
-      </View>
+      </Glass>
 
-      <TouchableOpacity style={styles.button} onPress={handleLogin}>
-        <Text style={styles.buttonText}>Login</Text>
-      </TouchableOpacity>
+      <GlassButton
+        title="Login"
+        onPress={handleLogin}
+        tint={ICE_TINT}
+        textColor={WHITE}
+        style={{ marginTop: 20 }}
+      />
 
-      <TouchableOpacity
-        style={styles.switchButton}
+      <GlassButton
+        title="Don't have an account? Register"
         onPress={() => navigation.replace("Register")}
-      >
-        <Text style={styles.switchButtonText}>Don't have an account? Register</Text>
-      </TouchableOpacity>
-    </View>    
+        textColor={MAUVE}
+      />
+
+      {__DEV__ && (
+        <GlassButton
+          title="Skip Login (DEMO)"
+          onPress={handleDevSkipLogin}
+          textColor={MAUVE}
+        />
+      )}
+    </GlassBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f0f4f7",
-    justifyContent: "flex-start",
     alignItems: "center",
-    padding: 20,
-    paddingTop: 60,
+    paddingHorizontal: 24,
+    paddingTop: 70,
   },
-  logoContainer: {
-    width: 150,
-    height: 150,
-    marginTop: 40,
-    marginBottom: 70,
-    borderRadius: 75,
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  logo: { width: 100, height: 100 },
-  headerText: {
-    fontSize: 28,
-    fontWeight: "500",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
+  logo: {
+    width: 180,
+    height: 180,
     marginBottom: 20,
   },
+  headerText: {
+    fontSize: 26,
+    fontWeight: "300",
+    letterSpacing: 0.5,
+    color: MAUVE,
+    marginBottom: 16,
+  },
+  field: {
+    width: "100%",
+    height: 56,
+    borderRadius: 28,
+    marginVertical: 7,
+    justifyContent: "center",
+  },
   input: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    marginVertical: 10,
-    borderRadius: 30,
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  passwordContainer: {
-    width: "100%",
-    position: "relative",
-    marginVertical: 10,
-    alignItems: "center",
-  },
-  inputPassword: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 30,
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
-    paddingRight: 50, // space for icon
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    height: 56,
+    paddingHorizontal: 22,
+    fontSize: 17,
+    fontWeight: "400",
+    color: MAUVE,
   },
   iconButton: {
     position: "absolute",
-    right: 15,
-    top: 15,
-  },
-  button: {
-    width: "100%",
-    backgroundColor: "#0492c2",
-    padding: 15,
-    borderRadius: 30,
-    alignItems: "center",
-    marginVertical: 10,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-  },
-  switchButton: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 30,
-    alignItems: "center",
-    marginTop: 30,
-    borderWidth: 1,
-    borderColor: "#0492c2",
-  },
-  switchButtonText: {
-    color: "#0492c2",
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
+    right: 18,
+    top: 16,
   },
 });

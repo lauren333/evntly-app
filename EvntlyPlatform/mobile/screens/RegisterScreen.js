@@ -1,10 +1,19 @@
 import React, { useState } from "react";
-import { View, TextInput, Text, Alert, Image, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { TextInput, Text, Alert, Image, TouchableOpacity, StyleSheet } from "react-native";
 import { auth, db, syncUserToMongoDB } from "../firebase";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons"; 
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Glass,
+  GlassBackground,
+  GlassButton,
+  ICE,
+  ICE_TINT,
+  WHITE,
+  MAUVE,
+  MAUVE_PLACEHOLDER,
+} from "../components/Glass";
 
 export default function RegisterScreen({ navigation }) {
   const [username, setUsername] = useState("");
@@ -30,41 +39,42 @@ export default function RegisterScreen({ navigation }) {
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={['#0492c2', '#00c6ff']}
-        style={styles.logoContainer}
-      >
-        <Image
-          source={require("../assets/logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-      </LinearGradient>
+    <GlassBackground style={styles.container}>
+      <Image
+        source={require("../assets/logo.png")}
+        style={styles.logo}
+        resizeMode="contain"
+      />
 
       <Text style={styles.headerText}>Register</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Username"
-        value={username}
-        onChangeText={setUsername}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      {/* Password input with eye icon toggle */}
-      <View style={styles.passwordContainer}>
+      <Glass style={styles.field}>
         <TextInput
-          style={styles.inputPassword}
+          style={styles.input}
+          placeholder="Username"
+          placeholderTextColor={MAUVE_PLACEHOLDER}
+          value={username}
+          onChangeText={setUsername}
+        />
+      </Glass>
+
+      <Glass style={styles.field}>
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          placeholderTextColor={MAUVE_PLACEHOLDER}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+      </Glass>
+
+      <Glass style={styles.field}>
+        <TextInput
+          style={[styles.input, { paddingRight: 54 }]}
           placeholder="Password"
+          placeholderTextColor={MAUVE_PLACEHOLDER}
           value={password}
           secureTextEntry={!showPassword}
           onChangeText={setPassword}
@@ -76,128 +86,64 @@ export default function RegisterScreen({ navigation }) {
           <Ionicons
             name={showPassword ? "eye" : "eye-off"}
             size={24}
-            color="#0492c2"
+            color={ICE}
           />
         </TouchableOpacity>
-      </View>
+      </Glass>
 
-      <TouchableOpacity style={styles.button} onPress={handleRegister}>
-        <Text style={styles.buttonText}>Register</Text>
-      </TouchableOpacity>
+      <GlassButton
+        title="Register"
+        onPress={handleRegister}
+        tint={ICE_TINT}
+        textColor={WHITE}
+        style={{ marginTop: 20 }}
+      />
 
-      <TouchableOpacity
-        style={styles.switchButton}
+      <GlassButton
+        title="Already have an account? Login"
         onPress={() => navigation.replace("Login")}
-      >
-        <Text style={styles.switchButtonText}>Already have an account? Login</Text>
-      </TouchableOpacity>
-    </View>
+        textColor={MAUVE}
+      />
+    </GlassBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f0f4f7",
-    justifyContent: "flex-start",
     alignItems: "center",
-    padding: 20,
-    paddingTop: 60,
+    paddingHorizontal: 24,
+    paddingTop: 70,
   },
-  logoContainer: {
-    width: 150,
-    height: 150,
-    marginTop: 40,
-    marginBottom: 70,
-    borderRadius: 75,
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  logo: { width: 100, height: 100 },
-  headerText: {
-    fontSize: 28,
-    fontWeight: "500",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
+  logo: {
+    width: 180,
+    height: 180,
     marginBottom: 20,
   },
+  headerText: {
+    fontSize: 26,
+    fontWeight: "300",
+    letterSpacing: 0.5,
+    color: MAUVE,
+    marginBottom: 16,
+  },
+  field: {
+    width: "100%",
+    height: 56,
+    borderRadius: 28,
+    marginVertical: 7,
+    justifyContent: "center",
+  },
   input: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    marginVertical: 10,
-    borderRadius: 30,
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  passwordContainer: {
-    width: "100%",
-    position: "relative",
-    marginVertical: 10,
-    alignItems: "center",
-  },
-  inputPassword: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 30,
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-    color: "#000",
-    paddingRight: 50,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    height: 56,
+    paddingHorizontal: 22,
+    fontSize: 17,
+    fontWeight: "400",
+    color: MAUVE,
   },
   iconButton: {
     position: "absolute",
-    right: 15,
-    top: 15,
-  },
-  button: {
-    width: "100%",
-    backgroundColor: "#0492c2",
-    padding: 15,
-    borderRadius: 30,
-    alignItems: "center",
-    marginVertical: 10,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
-  },
-  switchButton: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 30,
-    alignItems: "center",
-    marginTop: 30,
-    borderWidth: 1,
-    borderColor: "#0492c2",
-  },
-  switchButtonText: {
-    color: "#0492c2",
-    fontSize: 16,
-    fontWeight: "300",
-    fontFamily: Platform.OS === "ios" ? "Helvetica" : "sans-serif",
+    right: 18,
+    top: 16,
   },
 });

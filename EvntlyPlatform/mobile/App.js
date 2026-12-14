@@ -1,12 +1,15 @@
 // App.js
-import React from "react";
-import { TouchableOpacity, Text } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { TouchableOpacity, Text, Animated, Pressable } from "react-native";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from '@expo/vector-icons';
 import { View } from "react-native";
+import { StyleSheet } from "react-native";
+import { Glass, ICE, MAUVE } from "./components/Glass"; 
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import LoginScreen from "./screens/LoginScreen";
 import RegisterScreen from "./screens/RegisterScreen";
@@ -26,54 +29,113 @@ const Tab = createBottomTabNavigator();
 const BLUE = "#0492c2";
 
 // Screens that need bottom tabs
+const BAR_H = 64;
+const PAD = 6;
+
+function GlassTabBar({ state, descriptors, navigation }) {
+  const [barW, setBarW] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const count = state.routes.length;
+  const itemW = barW > 0 ? (barW - PAD * 2) / count : 0;
+
+  useEffect(() => {
+    if (!itemW) return;
+    Animated.spring(x, {
+      toValue: state.index * itemW,
+      stiffness: 220,
+      damping: 20,
+      mass: 0.8,
+      useNativeDriver: true,
+    }).start();
+  }, [state.index, itemW]);
+
+  return (
+    <View
+      style={{ position: "absolute", left: 28, right: 28, bottom: 8, height: BAR_H }}
+      onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
+    >
+      <Glass
+        tint="rgba(255,255,255,0.15)"
+        style={[StyleSheet.absoluteFill, { borderRadius: BAR_H / 2 }]}
+      />
+
+      {/* sliding capsule */}
+      {itemW > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: PAD,
+            bottom: PAD,
+            left: PAD,
+            width: itemW,
+            borderRadius: (BAR_H - PAD * 2) / 2,
+            backgroundColor: "rgba(120,120,128,0.22)",
+            transform: [{ translateX: x }],
+          }}
+        />
+      )}
+
+      <View style={{ flex: 1, flexDirection: "row", paddingHorizontal: PAD }}>
+        {state.routes.map((route, index) => {
+          const focused = state.index === index;
+          const { options } = descriptors[route.key];
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: "tabPress",
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!focused && !event.defaultPrevented) {
+              navigation.navigate(route.name, route.params);
+            }
+          };
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+            >
+              {options.tabBarIcon?.({
+                focused,
+                color: focused ? ICE : "rgba(74,68,83,0.55)",
+                size: 26,
+              })}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function MainTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: {
-          height: 70,
-          backgroundColor: "#fff",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: -3 },
-          shadowOpacity: 0.15,
-          shadowRadius: 5,
-          elevation: 10,
-        },
-        tabBarActiveTintColor: BLUE,
-        tabBarInactiveTintColor: "#999",
-        tabBarShowLabel: false,
-      }}
+      tabBar={(props) => <GlassTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen 
-        name="Events" 
-        component={EventsScreen} 
-        options={{
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" color={color} size={30} />,
-        }}
+      <Tab.Screen
+        name="Events"
+        component={EventsScreen}
+        options={{ tabBarIcon: ({ color }) => <Ionicons name="home-outline" color={color} size={26} /> }}
       />
-      <Tab.Screen 
-        name="ForYou" 
-        component={HomeScreen} 
-        options={{
-          tabBarIcon: ({ color, size }) => <Ionicons name="sparkles-outline" color={color} size={29} />,
-        }}
+      <Tab.Screen
+        name="ForYou"
+        component={HomeScreen}
+        options={{ tabBarIcon: ({ color }) => <Ionicons name="sparkles-outline" color={color} size={26} /> }}
       />
-      <Tab.Screen 
-        name="Favorites" 
-        component={SavedEventsScreen} 
-        options={{
-          tabBarIcon: ({ color, size }) => <Ionicons name="heart-outline" color={color} size={30} />,
-        }}
+      <Tab.Screen
+        name="Favorites"
+        component={SavedEventsScreen}
+        options={{ tabBarIcon: ({ color }) => <Ionicons name="heart-outline" color={color} size={26} /> }}
       />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen} 
-        options={{
-          tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" color={color} size={30} />,
-        }}
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ tabBarIcon: ({ color }) => <Ionicons name="person-outline" color={color} size={26} /> }}
       />
     </Tab.Navigator>
   );
