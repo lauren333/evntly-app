@@ -36,7 +36,7 @@ An event discovery and scheduling application that aggregates event data from mu
 <p align="center">
   <img src="EvntlyPlatform/docs/event-feed.png" width="220px" />
   &nbsp;&nbsp;&nbsp;
-  <img src="EvntlyPlatform/docs/filtering.png" width="220px" />
+  <img src="EvntlyPlatform/docs/filtering.png" width="217px" />
 </p>
 
 ### Event Detail Page & Reviews
