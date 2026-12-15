@@ -7,22 +7,33 @@ import {
   Linking,
   StyleSheet,
   Modal,
+  Pressable,
   TouchableOpacity,
-  Platform,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import alcFreeIcon from '../assets/alcfree.png'; 
-import { auth } from '../firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { BlurView } from "expo-blur";
+import { onAuthStateChanged } from "firebase/auth";
+import { useFocusEffect } from "@react-navigation/native";
+import alcFreeIcon from "../assets/alcfree.png";
+import { auth } from "../firebase";
 import AddToCalendarButton from "../components/AddToCalendarButton";
 import ReviewSection from "../components/ReviewSection";
-import { useFocusEffect } from '@react-navigation/native';
-const API_URL = "http://127.0.0.1:5000/api";
-const BLUE = "#0492c2";
+import { formatEventSource } from "../utils/formatEventSource";
+import { Glass, ICE, WHITE, MAUVE } from "../components/Glass";
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+const FIELD_TINT = "rgba(42,159,204,0.08)";
+const SUBMIT_TINT = "rgba(42,159,204,0.9)";
+const BUTTON_TINT = "rgba(255,255,255,0.45)";
+const FAMILY = "#d66bcf";
+const SPANISH_TAGS = ["accesible_silla_ruedas", "ambiente_sobrio", "amigable_familia"];
 
 export default function EventDetailsScreen({ route, navigation }) {
   const { event, city, isSaved, savedEventIds: initialSavedIds = [] } = route.params;
+  const insets = useSafeAreaInsets();
   const [user, setUser] = useState(null);
   const eventDate = event.datetime_local ? new Date(event.datetime_local) : null;
   // FIRST RENDER: use navigation param (correct from list screen)
@@ -31,6 +42,7 @@ export default function EventDetailsScreen({ route, navigation }) {
   );
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [eventReviews, setEventReviews] = useState([]);
+  const [selectedAccessibility, setSelectedAccessibility] = useState(null);
 
   // Only auth listener, NO saved events fetch (that was causing the flip)
   useEffect(() => {
@@ -75,45 +87,57 @@ export default function EventDetailsScreen({ route, navigation }) {
       try {
         const idToken = await user.getIdToken();
         await fetch(`${API_URL}/user/saved-events`, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
             Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({
             id: event.id,
             source: event.source,
-            action: isSavedNow ? 'remove' : 'add',
+            action: isSavedNow ? "remove" : "add",
           }),
         });
       } catch (err) {
-        console.error('Error saving event:', err);
+        console.error("Error saving event:", err);
       }
     })();
   };
-    
+
   const nonEmptyItems = (arr) =>
-    Array.isArray(arr) ? arr.filter(item => item != null && item.trim() !== '') : [];
+    Array.isArray(arr) ? arr.filter(item => item != null && item.trim() !== "") : [];
 
   const capitalizeWords = (str) =>
     str
       .toLowerCase()
-      .split(' ')
+      .split(" ")
       .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');      
-
-  const [selectedAccessibility, setSelectedAccessibility] = useState(null);
+      .join(" ");
 
   const spanishCities = ["Madrid", "Barcelona", "Valencia"];
   const isSpanishCity = spanishCities.includes(city);
-  
+  const saved = savedEventIds.includes(event.id);
+
+  const categories = nonEmptyItems(event.categories);
+  const accessibility = nonEmptyItems(event.accessibility);
+  const has = (...tags) => tags.some(t => accessibility.includes(t));
+  const spanishTags = has(...SPANISH_TAGS);
+
+  const sourceName = event.source ? formatEventSource(event.source) : "";
+  const isTicketSite = event.source === "ticketmaster" || event.source === "seatgeek";
+  const action = isTicketSite
+    ? (isSpanishCity ? "Ver entradas" : "View Tickets")
+    : (isSpanishCity ? "Ver más información" : "View More Information");
+  const buttonLabel = sourceName
+    ? `${action} ${isSpanishCity ? "en" : "on"} ${sourceName}`
+    : action;
+
   // --- REVIEW HANDLERS ---
   const handleAddReviewForEvent = (newReview) => {
     setEventReviews(prev => [
-      { ...newReview, _id: newReview._id || newReview.id, created_at: newReview.created_at || new Date().toISOString(), city: event.city, },
+      { ...newReview, _id: newReview._id || newReview.id, created_at: newReview.created_at || new Date().toISOString(), city: event.city },
       ...prev
     ]);
-    // setShowAddReviewModal(false);
   };
 
   const handleUpdateReview = (updatedReview) => {
@@ -129,264 +153,189 @@ export default function EventDetailsScreen({ route, navigation }) {
     );
   };
 
+  const accessibilityInfo = (tag) => {
+    const es = SPANISH_TAGS.includes(tag);
+    switch (tag) {
+      case "wheelchair_accessible":
+      case "accesible_silla_ruedas":
+        return {
+          icon: <MaterialCommunityIcons name="wheelchair-accessibility" size={20} color={ICE} />,
+          text: es ? "un evento accesible en silla de ruedas." : "an event that is wheelchair accessible.",
+        };
+      case "sober_friendly":
+      case "ambiente_sobrio":
+        return {
+          icon: <Image source={alcFreeIcon} style={styles.smallImage} resizeMode="contain" />,
+          text: es ? "un evento pensado para personas que prefieren un entorno sobrio." : "an event that is suitable for people who prefer a sober-friendly environment.",
+        };
+      case "family_friendly":
+      case "amigable_familia":
+        return {
+          icon: <MaterialCommunityIcons name="human-male-female-child" size={20} color={FAMILY} />,
+          text: es ? "un evento amigable para familias." : "a family-friendly event.",
+        };
+      default:
+        return { icon: null, text: "" };
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges='top'>      
-      <ScrollView contentContainerStyle={styles.container}>
-        
-        {eventDate && (
-          <View style={styles.topButtonsRow}>
-            <AddToCalendarButton event={event} selectedDate={eventDate} style={{ paddingRight: 6 }}/>
-            <TouchableOpacity onPress={toggleSave}>
-              <Ionicons
-                name={savedEventIds.includes(event.id) ? 'heart' : 'heart-outline'}
-                size={28}
-                color={savedEventIds.includes(event.id) ? BLUE : '#ccc'}
-              />
-            </TouchableOpacity>
-          </View>
-        )}
+    <View style={styles.root}>
+      {/* Pale icy backdrop */}
+      <LinearGradient
+        colors={["#dff1f9", "#f2f9fc", "#ffffff"]}
+        locations={[0, 0.45, 1]}
+        style={StyleSheet.absoluteFill}
+      />
 
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 60 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {event.image && (
           <Image source={{ uri: event.image }} style={styles.image} />
         )}
 
-        {/* Event title and other info */}
         <Text style={styles.title}>{event.title}</Text>
-        <View style={styles.eventInfoContainer}>
-          <Text style={styles.eventInfoText}>
-            <Text style={styles.eventInfoLabel}>
-              {isSpanishCity ? "Duración: " : "Duration: "}
-            </Text>
-            <Text>
+
+        <Glass tint={FIELD_TINT} style={styles.panel}>
+          <View style={styles.infoRow}>
+            <Ionicons name="calendar-outline" size={17} color={ICE} />
+            <Text style={styles.infoText}>
+              <Text style={styles.infoLabel}>{isSpanishCity ? "Duración: " : "Duration: "}</Text>
               {event.datetime_local}
               {event.end_date && event.end_date !== event.datetime_local
-                ? isSpanishCity
-                  ? ` a ${event.end_date}`
-                  : ` to ${event.end_date}`
-                : ''}
+                ? isSpanishCity ? ` a ${event.end_date}` : ` to ${event.end_date}`
+                : ""}
             </Text>
-          </Text>
-          
-          {event.time && (
-            <Text style={styles.eventInfoText}>
-              <Text style={styles.eventInfoLabel}>{isSpanishCity ? "Hora: " : "Time: "}</Text>
-              <Text>{event.time}</Text>
-            </Text>
+          </View>
+
+          {!!event.time && (
+            <View style={styles.infoRow}>
+              <Ionicons name="time-outline" size={17} color={ICE} />
+              <Text style={styles.infoText}>
+                <Text style={styles.infoLabel}>{isSpanishCity ? "Hora: " : "Time: "}</Text>
+                {event.time}
+              </Text>
+            </View>
           )}
 
-          {event.venue?.name && (
-            <Text style={styles.eventInfoText}>
-              <Text style={styles.eventInfoLabel}>{isSpanishCity ? "Lugar: " : "Venue: "}</Text>
-              <Text>{event.venue.name}</Text>
-            </Text>
+          {!!event.venue?.name && (
+            <View style={styles.infoRow}>
+              <Ionicons name="business-outline" size={17} color={ICE} />
+              <Text style={styles.infoText}>
+                <Text style={styles.infoLabel}>{isSpanishCity ? "Lugar: " : "Venue: "}</Text>
+                {event.venue.name}
+              </Text>
+            </View>
           )}
 
-          {event.venue?.street_address && (
+          {!!event.venue?.street_address && (
             <TouchableOpacity
-              style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}
+              style={styles.infoRow}
               onPress={() =>
                 Linking.openURL(
-                  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue.street_address + ', ' + event.venue.city)}`
+                  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue.street_address + ", " + event.venue.city)}`
                 )
               }
             >
-              <MaterialCommunityIcons 
-                name="map-marker" 
-                size={18} 
-                color='#000'
-                style={{ marginRight: 6 }} 
-              />
-              <Text style={[styles.eventInfoText, { color: '#767676ff', fontSize: 16, textDecorationLine: 'underline' }]}>
-                {capitalizeWords(event.venue.street_address + ', ' + event.venue.city)}
+              <Ionicons name="location-outline" size={17} color={ICE} />
+              <Text style={[styles.infoText, styles.link]}>
+                {capitalizeWords(event.venue.street_address + ", " + event.venue.city)}
               </Text>
             </TouchableOpacity>
           )}
-        </View>
+        </Glass>
 
-        {event.description && (
-          <View style={{ marginTop: 10, marginBottom: 10 }}>
+        {!!event.description && (
+          <Glass tint={FIELD_TINT} style={styles.panel}>
             <Text style={styles.description}>
-              {showFullDescription 
-                ? event.description 
-                : event.description.length > 310 
-                  ? event.description.slice(0, 310) + '...' 
-                  : event.description
-              }
+              {showFullDescription || event.description.length <= 310
+                ? event.description
+                : event.description.slice(0, 310) + "..."}
             </Text>
 
             {event.description.length > 310 && (
               <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)}>
-                <Text style={styles.readMoreButton}>
-                  {showFullDescription ? (isSpanishCity ? 'Leer menos' : 'Read Less') 
-                                      : (isSpanishCity ? 'Leer más' : 'Read More')}
+                <Text style={styles.readMore}>
+                  {showFullDescription
+                    ? (isSpanishCity ? "Leer menos" : "Read Less")
+                    : (isSpanishCity ? "Leer más" : "Read More")}
                 </Text>
               </TouchableOpacity>
             )}
-          </View>
+          </Glass>
         )}
 
-        {event.performers && event.performers.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{isSpanishCity ? "Artistas: " : "Performers: "}</Text>
+        {event.performers?.length > 0 && (
+          <Glass tint={FIELD_TINT} style={styles.panel}>
+            <Text style={styles.sectionLabel}>{isSpanishCity ? "Artistas" : "Performers"}</Text>
             {event.performers.map((p, i) => (
               <Text key={i} style={styles.performer}>{p.name}</Text>
             ))}
-          </View>
+          </Glass>
         )}
 
-        {nonEmptyItems(event.categories).length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{isSpanishCity ? "Categorías: " : "Categories: "}</Text>
-            <View style={styles.bubbleContainer}>
-              {nonEmptyItems(event.categories).map((cat, i) => (
-                <View key={i} style={styles.bubble}>
-                  <Text style={styles.bubbleText}>{cat}</Text>
+        {categories.length > 0 && (
+          <Glass tint={FIELD_TINT} style={styles.panel}>
+            <Text style={styles.sectionLabel}>{isSpanishCity ? "Categorías" : "Categories"}</Text>
+            <View style={styles.tagWrap}>
+              {categories.map((cat, i) => (
+                <View key={i} style={styles.tag}>
+                  <Text style={styles.tagText}>{cat}</Text>
                 </View>
               ))}
             </View>
-          </View>
+          </Glass>
         )}
 
-        {nonEmptyItems(event.accessibility).length > 0 && (
-          <View style={styles.section}>
-              <Text style={styles.sectionTitle}>
-                {nonEmptyItems(event.accessibility).some(tag => 
-                  ["accesible_silla_ruedas","ambiente_sobrio","amigable_familia"].includes(tag)
-                ) ? "Accesibilidad: " : "Accessibility: "}
-              </Text>
-          </View>
-        )} 
-        
-        {nonEmptyItems(event.accessibility).length > 0 && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 0 }}>
-            {nonEmptyItems(event.accessibility).includes('wheelchair_accessible') || 
-             nonEmptyItems(event.accessibility).includes('accesible_silla_ruedas') ? (
-              <MaterialCommunityIcons name="wheelchair-accessibility" size={35} color="#0492c2" />
-            ) : null}
-
-            {nonEmptyItems(event.accessibility).includes('sober_friendly') || 
-             nonEmptyItems(event.accessibility).includes('ambiente_sobrio') ? (
-              <Image source={alcFreeIcon} style={{ width: 35, height: 35, marginRight: 6 }} resizeMode="contain" />
-            ) : null}
-
-            {nonEmptyItems(event.accessibility).includes('family_friendly') || 
-             nonEmptyItems(event.accessibility).includes('amigable_familia') ? (
-              <MaterialCommunityIcons name="human-male-female-child" size={35} color="#f38affff" />
-            ) : null}
-
-            <TouchableOpacity
-              onPress={() => setSelectedAccessibility(event.accessibility)}
-              style={{
-                marginLeft: 8,
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor: '#edededff',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <Text style={{ fontWeight: 'bold', color: '#555' }}>?</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        <Modal
-          transparent={true}
-          visible={selectedAccessibility !== null}
-          animationType="fade"
-          onRequestClose={() => setSelectedAccessibility(null)}
-        >
-          <View style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.3)',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}>
-            <View style={{
-              backgroundColor: '#fff',
-              paddingTop: 30,
-              paddingBottom: 20,
-              paddingHorizontal: 20,
-              borderRadius: 12,
-              maxWidth: '80%',
-              position: 'relative',
-            }}>
-              {selectedAccessibility && (() => {
-                const tags = nonEmptyItems(selectedAccessibility);
-                const englishIntro = "This event has been categorized as:";
-                const spanishIntro = "Este evento ha sido categorizado como:";
-                const isSpanish = tags.some(tag => ["accesible_silla_ruedas", "ambiente_sobrio", "amigable_familia"].includes(tag));
-                return <Text style={{ fontWeight: 'bold', fontSize: 16, marginBottom: 10 }}>{isSpanish ? spanishIntro : englishIntro}</Text>;
-              })()}
-
-              {selectedAccessibility && nonEmptyItems(selectedAccessibility).map((tag) => {
-                let icon = null;
-                let text = '';
-                const isSpanishCityTag = ["accesible_silla_ruedas", "ambiente_sobrio", "amigable_familia"].includes(tag);
-
-                switch(tag) {
-                  case 'wheelchair_accessible':
-                  case 'accesible_silla_ruedas':
-                    icon = <MaterialCommunityIcons name="wheelchair-accessibility" size={20} color={BLUE} style={{ marginRight: 6 }} />;
-                    text = isSpanishCityTag ? "un evento accesible en silla de ruedas." : "an event that is wheelchair accessible.";
-                    break;
-                  case 'sober_friendly':
-                  case 'ambiente_sobrio':
-                    icon = <Image source={alcFreeIcon} style={{ width: 20, height: 20, marginRight: 6 }} resizeMode="contain" />;
-                    text = isSpanishCityTag ? "un evento pensado para personas que prefieren un entorno sobrio." : "an event that is suitable for people who prefer a sober-friendly environment.";
-                    break;
-                  case 'family_friendly':
-                  case 'amigable_familia':
-                    icon = <MaterialCommunityIcons name="human-male-female-child" size={20} color="#f38aff" style={{ marginRight: 6 }} />;
-                    text = isSpanishCityTag ? "un evento amigable para familias." : "a family-friendly event.";
-                    break;
-                }
-
-                return (
-                  <View key={tag} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-                    {icon}
-                    <Text style={{ fontSize: 14, color: '#333', flexShrink: 1 }}>{text}</Text>
-                  </View>
-                );
-              })}
-
+        {accessibility.length > 0 && (
+          <Glass tint={FIELD_TINT} style={styles.panel}>
+            <Text style={styles.sectionLabel}>{spanishTags ? "Accesibilidad" : "Accessibility"}</Text>
+            <View style={styles.accessibilityRow}>
+              {has("wheelchair_accessible", "accesible_silla_ruedas") && (
+                <View style={styles.accessibilityPill}>
+                  <MaterialCommunityIcons name="wheelchair-accessibility" size={26} color={ICE} />
+                </View>
+              )}
+              {has("sober_friendly", "ambiente_sobrio") && (
+                <View style={styles.accessibilityPill}>
+                  <Image source={alcFreeIcon} style={styles.pillImage} resizeMode="contain" />
+                </View>
+              )}
+              {has("family_friendly", "amigable_familia") && (
+                <View style={styles.accessibilityPill}>
+                  <MaterialCommunityIcons name="human-male-female-child" size={26} color={FAMILY} />
+                </View>
+              )}
               <TouchableOpacity
-                onPress={() => setSelectedAccessibility(null)}
-                style={{
-                  position: 'absolute',
-                  top: 10,
-                  right: 10,
-                }}
+                onPress={() => setSelectedAccessibility(event.accessibility)}
+                accessibilityLabel="Accessibility information"
+                style={styles.helpButton}
               >
-                <MaterialCommunityIcons name="close" size={22} color={BLUE} />
+                <Text style={styles.helpText}>?</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </Modal>
-
-        <Text style={styles.source}>{isSpanishCity ? "Fuente: " : "Source: "}{event.source}</Text>
-
-        {event.url && (
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => Linking.openURL(event.url)}
-          >
-            <Text style={styles.buttonText}>
-              {isSpanishCity 
-                ? (event.source !== "ticketmaster" && event.source !== "seatgeek" 
-                    ? "Ver más información" 
-                    : "Ver entradas") 
-                : (event.source !== "ticketmaster" && event.source !== "seatgeek" 
-                    ? "View More Information" 
-                    : "View Tickets")}
-            </Text>
-          </TouchableOpacity>
+          </Glass>
         )}
 
-        {/* Reviews */}
-        <View style={{ marginTop:70, marginBottom:40 }}>
+        {event.url ? (
+          <Pressable
+            onPress={() => Linking.openURL(event.url)}
+            style={({ pressed }) => pressed && { opacity: 0.85 }}
+          >
+            <Glass interactive tint={SUBMIT_TINT} style={styles.button}>
+              <Text style={styles.buttonText}>{buttonLabel}</Text>
+            </Glass>
+          </Pressable>
+        ) : !!sourceName && (
+          <Text style={styles.source}>{isSpanishCity ? "Fuente: " : "Source: "}{sourceName}</Text>
+        )}
+
+        <View style={styles.reviews}>
           <ReviewSection
             reviews={eventReviews}
             currentUserId={user?.uid}
@@ -401,122 +350,199 @@ export default function EventDetailsScreen({ route, navigation }) {
           />
         </View>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Floating glass buttons: outside the ScrollView, so they stay put */}
+      <View style={[styles.topBar, { top: insets.top + 6 }]} pointerEvents="box-none">
+        <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <Glass interactive tint={BUTTON_TINT} style={styles.roundButton}>
+            <Ionicons name="chevron-back" size={24} color={MAUVE} />
+          </Glass>
+        </Pressable>
+
+        <View style={styles.topActions}>
+          {eventDate && (
+            <Glass interactive tint={BUTTON_TINT} style={styles.roundButton}>
+              <AddToCalendarButton event={event} selectedDate={eventDate} />
+            </Glass>
+          )}
+          <Pressable onPress={toggleSave} accessibilityLabel="Save event">
+            <Glass interactive tint={BUTTON_TINT} style={styles.roundButton}>
+              <Ionicons
+                name={saved ? "heart" : "heart-outline"}
+                size={24}
+                color={saved ? ICE : MAUVE}
+              />
+            </Glass>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Glass popup, same style as Profile */}
+      <Modal
+        transparent
+        visible={selectedAccessibility !== null}
+        animationType="fade"
+        onRequestClose={() => setSelectedAccessibility(null)}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <BlurView intensity={70} tint="light" style={StyleSheet.absoluteFill} />
+            <Glass tint="rgba(255,255,255,0.3)" style={StyleSheet.absoluteFill} />
+
+            <Text style={styles.sheetTitle}>
+              {spanishTags ? "Este evento ha sido categorizado como:" : "This event has been categorized as:"}
+            </Text>
+
+            {nonEmptyItems(selectedAccessibility).map((tag) => {
+              const { icon, text } = accessibilityInfo(tag);
+              return (
+                <View key={tag} style={styles.sheetRow}>
+                  {icon}
+                  <Text style={styles.sheetText}>{text}</Text>
+                </View>
+              );
+            })}
+
+            <Pressable onPress={() => setSelectedAccessibility(null)} style={styles.closeWrap}>
+              <Glass interactive tint="rgba(255,255,255,0.35)" style={styles.closeButton}>
+                <Text style={styles.closeText}>{spanishTags ? "Cerrar" : "Close"}</Text>
+              </Glass>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#fff' },
-  container: { padding: 16, paddingTop: 13 },
-  image: { width: '100%', height: 250, borderRadius: 12, marginTop: 16 },
-  title: { fontSize: 24, fontWeight: '700', color: '#222', marginBottom: 6, lineHeight: 30, marginTop: 16 },
-  // date: { fontSize: 16, color: '#555', marginTop: 3 },
-  // venue: { fontSize: 16, color: '#666', marginTop: 3 },
-  // Add to your existing StyleSheet
-  eventInfoContainer: {
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  eventInfoText: {
-    fontSize: 16,
-    color: '#767676ff',
-    marginTop: 2,
-  },
-  eventLinkText: {
-    color: BLUE,
-    textDecorationLine: 'underline',
-  },
-  eventInfoLabel: {
-    fontWeight: '700', // bold
-    color: '#333',     // dark gray
-  },
-  description: { fontSize: 16, color: '#000000ff', lineHeight: 22 },  
-  section: { marginTop: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '500', color: '#000000ff', marginBottom: 6 }, 
-    color: '#333',     // dark gray
+  root: { flex: 1 },
+  container: { paddingHorizontal: 22 },
 
-  performers: { marginTop: 0 },
-  performer: { fontSize: 14, color: '#555' },
-  bubbleContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  bubble: {
-    backgroundColor: BLUE,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    marginRight: 6,
+  topBar: {
+    position: "absolute",
+    left: 18,
+    right: 18,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  roundButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  image: { width: "100%", height: 250, borderRadius: 22, marginTop: 12 },
+  title: {
+    fontSize: 26,
+    fontWeight: "400",
+    letterSpacing: 0.3,
+    lineHeight: 32,
+    color: MAUVE,
+    marginTop: 18,
     marginBottom: 4,
   },
-  bubbleText: { color: '#fff', fontSize: 13 },
-  source: { color: BLUE, marginTop: 27, fontStyle: 'italic' },
-  button: {
-    backgroundColor: BLUE,
-    padding: 14,
-    borderRadius: 10,
-    marginTop: 10,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: 'bold' },
-  heartContainer: {
-    alignItems: 'flex-end',
-    backgroundColor: '#fff',
-    paddingBottom: 10,
-    paddingTop: 0,
-    paddingRight: 0,
-  },
-  topButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end', 
-    alignItems: 'center',
-    marginBottom: 0,
-  },
-});
 
-// Do we want to make all the font thinner to match the reviews idk? 
-// const styles = StyleSheet.create({
-//   safeArea: { flex: 1, backgroundColor: '#fff' },
-//   container: { padding: 16, paddingTop: 13 },
-//   image: { width: '100%', height: 250, borderRadius: 12, marginTop: 16 },
-//   title: { fontSize: 24, fontWeight: '600', color: '#222', marginBottom: 6, lineHeight: 30, marginTop: 16 }, // was 700 → now 600
-//   eventInfoContainer: { marginTop: 12, marginBottom: 12 },
-//   eventInfoText: { fontSize: 16, color: '#767676ff', marginTop: 2, fontWeight: '300' }, // normal text lighter
-//   eventLinkText: { color: BLUE, textDecorationLine: 'underline', fontWeight: '300' },
-//   eventInfoLabel: { fontWeight: '600', color: '#333' }, // semi-bold now, was 700
-//   description: { fontSize: 16, color: '#000000ff', lineHeight: 22, fontWeight: '300' },  
-//   section: { marginTop: 16 },
-//   sectionTitle: { fontSize: 16, fontWeight: '500', color: '#333', marginBottom: 8 }, // was 600
-//   performers: { marginTop: 12 },
-//   performer: { fontSize: 14, color: '#555', fontWeight: '300' }, // lighter
-//   bubbleContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-//   bubble: {
-//     backgroundColor: BLUE,
-//     paddingVertical: 6,
-//     paddingHorizontal: 12,
-//     borderRadius: 20,
-//     marginRight: 6,
-//     marginBottom: 4,
-//   },
-//   bubbleText: { color: '#fff', fontSize: 13, fontWeight: '400' }, // slightly lighter
-//   source: { color: BLUE, marginTop: 12, fontStyle: 'italic', fontWeight: '300' },
-//   button: {
-//     backgroundColor: BLUE,
-//     padding: 14,
-//     borderRadius: 10,
-//     marginTop: 24,
-//     alignItems: 'center',
-//   },
-//   buttonText: { color: '#fff', fontWeight: '600' }, // was bold, now softer
-//   heartContainer: {
-//     alignItems: 'flex-end',
-//     backgroundColor: '#fff',
-//     paddingBottom: 10,
-//     paddingTop: 0,
-//     paddingRight: 0,
-//   },
-//   topButtonsRow: {
-//     flexDirection: 'row',
-//     justifyContent: 'flex-end', 
-//     alignItems: 'center',
-//     marginBottom: 0,
-//   },
-//   readMoreButton: { fontSize: 16, color: BLUE, fontWeight: '500' },
-// });
+  panel: { borderRadius: 18, padding: 16, marginTop: 12 },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: MAUVE,
+    opacity: 0.55,
+    marginBottom: 10,
+  },
+
+  infoRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 4 },
+  infoText: { flex: 1, marginLeft: 8, fontSize: 15, lineHeight: 20, color: MAUVE },
+  infoLabel: { fontWeight: "500" },
+  link: { color: ICE, textDecorationLine: "underline" },
+
+  description: { fontSize: 15, lineHeight: 22, color: MAUVE },
+  readMore: { marginTop: 8, fontSize: 15, fontWeight: "500", color: ICE },
+  performer: { fontSize: 14, color: MAUVE, marginBottom: 2 },
+
+  tagWrap: { flexDirection: "row", flexWrap: "wrap" },
+  tag: {
+    backgroundColor: "rgba(42,159,204,0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(42,159,204,0.28)",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  tagText: { fontSize: 14, color: MAUVE },
+
+  accessibilityRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  accessibilityPill: {
+    width: 40,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "rgba(42,159,204,0.09)",
+    borderWidth: 1,
+    borderColor: "rgba(42,159,204,0.10)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillImage: { width: 26, height: 26 },
+  smallImage: { width: 20, height: 20 },
+  helpButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(42,159,204,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helpText: { fontWeight: "600", color: ICE },
+
+  source: { marginTop: 18, fontSize: 13, color: MAUVE, opacity: 0.55 },
+  button: {
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 16,
+    marginTop: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonText: { textAlign: "center", fontSize: 16, fontWeight: "500", letterSpacing: 0.5, color: WHITE },
+  reviews: { marginTop: 60, marginBottom: 20 },
+
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(20,60,90,0.35)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sheet: {
+    width: "85%",
+    maxWidth: 360,
+    borderRadius: 28,
+    padding: 22,
+    overflow: "hidden",
+  },
+  sheetTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    textAlign: "center",
+    color: MAUVE,
+    marginBottom: 14,
+  },
+  sheetRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  sheetText: { flexShrink: 1, fontSize: 14, color: MAUVE },
+  closeWrap: { marginTop: 8 },
+  closeButton: {
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeText: { fontSize: 16, fontWeight: "500", color: ICE },
+});

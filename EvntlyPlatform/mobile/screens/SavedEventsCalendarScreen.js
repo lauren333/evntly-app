@@ -1,13 +1,16 @@
 import React, { useState, useCallback } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, Platform } from "react-native";
+import { View, ScrollView, Text, Pressable, StyleSheet, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { auth } from "../firebase";
 import EventCardSmall from "../components/EventCard_small";
 import SearchBar from "../components/SearchBar";
-import FilterModal from "../components/FilterModal";
+import FilterModal, { eventMatchesDateOption } from "../components/FilterModal";
+import { eventMatchesKeyword } from "../utils/eventSearch";
 import { Glass, ICE, MAUVE } from "../components/Glass";
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export default function SavedEventsScreen({ navigation, route }) {
   const initialEvents = route?.params?.savedEvents || [];
@@ -31,7 +34,7 @@ export default function SavedEventsScreen({ navigation, route }) {
       if (!user) return;
 
       const token = await user.getIdToken();
-      const res = await fetch("http://127.0.0.1:5000/api/user/saved-events", {
+      const res = await fetch(`${API_URL}/user/saved-events`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -62,17 +65,8 @@ export default function SavedEventsScreen({ navigation, route }) {
     }, [])
   );
 
-  const filteredEvents = savedEvents.filter((event) => {
-    const query = searchKeyword.toLowerCase().trim();
-
-    const keywordMatch =
-      (event.title?.toLowerCase().includes(query) ?? false) ||
-      (event.venue?.name?.toLowerCase().includes(query) ?? false) ||
-      (event.venue?.city?.toLowerCase().includes(query) ?? false) ||
-      (event.venue?.street_address?.toLowerCase().includes(query) ?? false) ||
-      (event.location_name?.toLowerCase().includes(query) ?? false) ||
-      (event.time?.toLowerCase().includes(query) ?? false) ||
-      (event.description?.replace(/\s+/g, " ").toLowerCase().includes(query) ?? false);
+  const matchesNonDateFilters = (event) => {
+    const keywordMatch = eventMatchesKeyword(event, searchKeyword);
 
     const accessibility = Array.isArray(event.accessibility) ? event.accessibility : [];
     const wheelchairMatch = !filterWheelchair || accessibility.some((a) => ["wheelchair_accessible", "accesible_silla_ruedas"].includes(a));
@@ -87,41 +81,22 @@ export default function SavedEventsScreen({ navigation, route }) {
       selectedCategories.length === 0 ||
       (event.categories || []).some((cat) => selectedCategories.includes(cat));
 
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const eventStart = new Date(event.datetime_local);
-    eventStart.setHours(0, 0, 0, 0);
-    const eventEnd = event.end_date ? new Date(event.end_date) : eventStart;
-    eventEnd.setHours(0, 0, 0, 0);
+    return keywordMatch && wheelchairMatch && soberMatch && familyMatch && locationMatch && matchesCategory;
+  };
 
-    let matchesDate = true;
+  // everything except the date filter (this is what the modal needs)
+  const filteredExceptDate = savedEvents.filter(matchesNonDateFilters);
 
-    if (selectedDateFilter === "Today") {
-      matchesDate = eventStart <= now && eventEnd >= now;
-    } else if (selectedDateFilter === "Tomorrow") {
-      const tomorrow = new Date(now);
-      tomorrow.setDate(now.getDate() + 1);
-      matchesDate = eventStart <= tomorrow && eventEnd >= tomorrow;
-    } else if (selectedDateFilter === "This Week") {
-      const endOfWeek = new Date(now);
-      endOfWeek.setDate(now.getDate() + 7);
-      matchesDate = eventStart <= endOfWeek && eventEnd >= now;
-    } else if (selectedDateFilter === "Next Week") {
-      const startNextWeek = new Date(now);
-      startNextWeek.setDate(now.getDate() + 7);
-      const endNextWeek = new Date(now);
-      endNextWeek.setDate(now.getDate() + 14);
-      matchesDate = eventStart <= endNextWeek && eventEnd >= startNextWeek;
-    } else if (selectedDateFilter === "This Weekend") {
-      const friday = new Date(now);
-      friday.setDate(now.getDate() + ((5 - now.getDay() + 7) % 7));
-      const sunday = new Date(friday);
-      sunday.setDate(friday.getDate() + 2);
-      matchesDate = eventStart <= sunday && eventEnd >= friday;
-    }
+  const filteredEvents = filteredExceptDate.filter((event) =>
+    eventMatchesDateOption(event, selectedDateFilter)
+  );
 
-    return keywordMatch && wheelchairMatch && soberMatch && familyMatch && locationMatch && matchesCategory && matchesDate;
-  });
+  // How many filters are on (drives the filter button's active look)
+  const activeFilterCount =
+    [filterWheelchair, filterSober, filterFamily, selectedDateFilter].filter(Boolean).length +
+    selectedCategories.length +
+    selectedCities.length;
+  const filtersActive = activeFilterCount > 0;
 
   const availableCities = Array.from(
     new Set(filteredEvents.map((e) => e.venue?.city).filter(Boolean))
@@ -173,11 +148,21 @@ export default function SavedEventsScreen({ navigation, route }) {
           <Pressable
             onPress={() => setAdvancedFilterVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel="Filters"
+            accessibilityLabel={filtersActive ? `Filters, ${activeFilterCount} active` : "Filters"}
           >
-            <Glass interactive tint="rgba(255,255,255,0.5)" style={styles.headerButton}>
-              <MaterialIcons name="tune" size={22} color={MAUVE} />
+            <Glass
+              key={filtersActive ? "on" : "off"} // redraw the glass when the tint changes
+              interactive
+              tint={filtersActive ? ICE : "rgba(255,255,255,0.5)"}
+              style={styles.headerButton}
+            >
+              <MaterialIcons name="tune" size={22} color={filtersActive ? "#fff" : MAUVE} />
             </Glass>
+            {filtersActive && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
           </Pressable>
           <Pressable
             onPress={() => navigation.goBack()}
@@ -248,6 +233,7 @@ export default function SavedEventsScreen({ navigation, route }) {
         availableCities={availableCities}
         selectedDateFilter={selectedDateFilter}
         setSelectedDateFilter={setSelectedDateFilter}
+        eventsForDateOptions={filteredExceptDate}
       />
     </SafeAreaView>
   );
@@ -279,6 +265,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   container: { flex: 1 },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: "#fff",
+    borderWidth: 1.5,
+    borderColor: ICE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadgeText: { fontSize: 10, fontWeight: "700", color: ICE },
   list: { paddingHorizontal: 16, paddingBottom: 140 },
   dayHeader: { fontSize: 18, fontWeight: "600", marginTop: 20, color: MAUVE },
   line: { height: 1, backgroundColor: "#ddd", marginVertical: 6 },

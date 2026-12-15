@@ -5,6 +5,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import alcFreeIcon from "../assets/alcfree.png";
 import { ICE, MAUVE } from "./Glass";
 import { formatEventDateRange } from "../utils/formatDate";
+import { formatEventSource } from "../utils/formatEventSource";
 
 export default function EventCard({
   event,
@@ -103,7 +104,7 @@ export default function EventCard({
           <View style={styles.bottomRow}>
             {!!event.source && (
               <View style={styles.sourcePill}>
-                <Text style={styles.sourceText}>{event.source}</Text>
+                <Text style={styles.sourceText}>{formatEventSource(event.source)}</Text>
               </View>
             )}
 

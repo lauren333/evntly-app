@@ -19,12 +19,13 @@ import { regions } from "../utils/regions";
 import EventCard from "../components/EventCard";
 import { auth } from "../firebase";
 import SearchBar from "../components/SearchBar";
-import FilterModal from "../components/FilterModal";
+import FilterModal, { eventMatchesDateOption } from "../components/FilterModal";
+import { eventMatchesKeyword } from "../utils/eventSearch";
 import { BlurView } from "expo-blur";
 import { Glass, ICE, MAUVE } from "../components/Glass";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export default function EventsScreen({ navigation }) {
   const [events, setEvents] = useState([]);
@@ -108,7 +109,7 @@ export default function EventsScreen({ navigation }) {
     if (!city) return;
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/events?city=${city}`);
+      const res = await fetch(`${API_URL}/events?city=${city}`);
       const data = await res.json();
       const rawEvents = data.events || [];
 
@@ -208,7 +209,7 @@ export default function EventsScreen({ navigation }) {
       if (!user) return;
 
       const idToken = await user.getIdToken();
-      await fetch("http://127.0.0.1:5000/api/user/saved-events", {
+      await fetch(`${API_URL}/user/saved-events`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -280,7 +281,7 @@ export default function EventsScreen({ navigation }) {
 
           const token = await user.getIdToken();
 
-          const res = await fetch("http://127.0.0.1:5000/api/user/saved-events", {
+          const res = await fetch(`${API_URL}/user/saved-events`, {
             headers: { Authorization: `Bearer ${token}` },
           });
 
@@ -298,68 +299,29 @@ export default function EventsScreen({ navigation }) {
     }, [])
   );
 
-  const filteredEvents = events.filter((ev) => {
-    const query = keyword.toLowerCase().trim();
-
-    // Check keyword match (if any)
-    const matchesKeyword =
-      !query ||
-      (ev.title?.toLowerCase().includes(query) ?? false) ||
-      (ev.venue?.name?.toLowerCase().includes(query) ?? false) ||
-      (ev.venue?.city?.toLowerCase().includes(query) ?? false) ||
-      (ev.venue?.street_address?.toLowerCase().includes(query) ?? false) ||
-      (ev.location_name?.toLowerCase().includes(query) ?? false) ||
-      (ev.time?.toLowerCase().includes(query) ?? false) ||
-      (ev.description?.replace(/\s+/g, " ").toLowerCase().includes(query) ?? false);
+  const matchesNonDateFilters = (ev) => {
+    const matchesKeyword = eventMatchesKeyword(ev, keyword);
 
     // Check category selection (if any)
     const matchesCategory =
       selectedCategories.length === 0 ||
       (ev.categories || []).some((cat) => selectedCategories.includes(cat));
 
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
+    return matchesKeyword && matchesCategory;
+  };
 
-    const eventStart = new Date(ev.datetime_local);
-    eventStart.setHours(0, 0, 0, 0);
+  // everything except the date filter (this is what the modal needs)
+  const filteredExceptDate = events.filter(matchesNonDateFilters);
 
-    const eventEnd = ev.end_date ? new Date(ev.end_date) : eventStart;
+  const filteredEvents = filteredExceptDate.filter((ev) =>
+    eventMatchesDateOption(ev, selectedDateFilter)
+  );
 
-    eventEnd.setHours(0, 0, 0, 0);
-
-    let matchesDate = true;
-
-    if (selectedDateFilter === "Today") {
-      matchesDate = eventStart <= now && eventEnd >= now;
-    } else if (selectedDateFilter === "Tomorrow") {
-      const tomorrow = new Date(now);
-      tomorrow.setDate(now.getDate() + 1);
-
-      matchesDate = eventStart <= tomorrow && eventEnd >= tomorrow;
-    } else if (selectedDateFilter === "This Week") {
-      const endOfWeek = new Date(now);
-      endOfWeek.setDate(now.getDate() + 7);
-
-      matchesDate = eventStart <= endOfWeek && eventEnd >= now;
-    } else if (selectedDateFilter === "Next Week") {
-      const startNextWeek = new Date(now);
-      startNextWeek.setDate(now.getDate() + 7);
-
-      const endNextWeek = new Date(now);
-      endNextWeek.setDate(now.getDate() + 14);
-
-      matchesDate = eventStart <= endNextWeek && eventEnd >= startNextWeek;
-    } else if (selectedDateFilter === "This Weekend") {
-      const friday = new Date(now);
-      friday.setDate(now.getDate() + ((5 - now.getDay() + 7) % 7));
-
-      const sunday = new Date(friday);
-      sunday.setDate(friday.getDate() + 2);
-
-      matchesDate = eventStart <= sunday && eventEnd >= friday;
-    }
-    return matchesKeyword && matchesCategory && matchesDate;
-  });
+  // How many filters are on (drives the filter button's active look)
+  const activeFilterCount =
+    [filterWheelchair, filterSober, filterFamily, selectedDateFilter].filter(Boolean).length +
+    selectedCategories.length;
+  const filtersActive = activeFilterCount > 0;
 
   const renderEvent = ({ item }) => (
     <EventCard
@@ -383,10 +345,25 @@ export default function EventsScreen({ navigation }) {
         <View style={styles.headerContainer}>
           <Text style={styles.header}>Discover Events</Text>
           <View style={styles.headerButtons}>
-            <Pressable onPress={() => setAdvancedFilterVisible(true)}>
-              <Glass interactive tint="rgba(255,255,255,0.5)" style={styles.headerButton}>
-                <MaterialIcons name="tune" size={22} color={MAUVE} />
+            <Pressable
+              onPress={() => setAdvancedFilterVisible(true)}
+              accessibilityLabel={
+                filtersActive ? `Filters, ${activeFilterCount} active` : "Filters"
+              }
+            >
+              <Glass
+                key={filtersActive ? "on" : "off"} // redraw the glass when the tint changes
+                interactive
+                tint={filtersActive ? ICE : "rgba(255,255,255,0.5)"}
+                style={styles.headerButton}
+              >
+                <MaterialIcons name="tune" size={22} color={filtersActive ? "#fff" : MAUVE} />
               </Glass>
+              {filtersActive && (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+                </View>
+              )}
             </Pressable>
             <Pressable onPress={() => setFilterVisible(true)}>
               <Glass interactive tint="rgba(255,255,255,0.5)" style={styles.headerButton}>
@@ -507,6 +484,7 @@ export default function EventsScreen({ navigation }) {
           availableCities={[]}
           selectedDateFilter={selectedDateFilter}
           setSelectedDateFilter={setSelectedDateFilter}
+          eventsForDateOptions={filteredExceptDate}
         />
       </SafeAreaView>
     </View>
@@ -544,6 +522,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: "#fff",
+    borderWidth: 1.5,
+    borderColor: ICE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadgeText: { fontSize: 10, fontWeight: "700", color: ICE },
   list: {
     paddingTop: 4,
     paddingBottom: 140, // clears the floating tab bar

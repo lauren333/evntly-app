@@ -26,7 +26,6 @@ import ReviewsScreen from './screens/ReviewsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
-const BLUE = "#0492c2";
 
 // Screens that need bottom tabs
 const BAR_H = 64;
@@ -157,22 +156,7 @@ export default function App() {
           <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
 
           {/* Screens that push on top (no bottom bar) */}
-          <Stack.Screen
-            name="EventDetails"
-            component={EventDetailsScreen}
-            options={({ navigation }) => ({
-              title: "Event Details",
-              headerShown: true,
-              headerBackTitleVisible: false,
-              headerTintColor: BLUE,
-              headerStyle: { backgroundColor: "#fff" },
-              headerLeft: () => (
-                <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginLeft: 10 }}>
-                  <Ionicons name="arrow-back" size={24} color={BLUE} />
-                </TouchableOpacity>
-              ),
-            })}
-          />
+          <Stack.Screen name="EventDetails" component={EventDetailsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SavedEventsCalendar" component={SavedEventsCalendarScreen} options={{ headerShown: false }} />
           <Stack.Screen name="ReviewsScreen" component={ReviewsScreen} options={{ headerShown: false }} /> 
         </Stack.Navigator>

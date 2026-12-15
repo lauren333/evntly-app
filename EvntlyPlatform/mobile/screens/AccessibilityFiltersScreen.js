@@ -23,7 +23,7 @@ const ACCESSIBILITY_FILTERS = [
   "Wheelchair Accessible",
 ];
 
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const FIELD_TINT = "rgba(42,159,204,0.08)";
 const SUBMIT_TINT = "rgba(42,159,204,0.9)";

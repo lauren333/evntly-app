@@ -57,7 +57,7 @@ export function Glass({ style, children, tint, interactive = false }) {
           ]}
         />
         {/* white highlight just inside it */}
-        <View
+        {/* <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
@@ -71,7 +71,7 @@ export function Glass({ style, children, tint, interactive = false }) {
               borderColor: "rgba(255,255,255,0.75)",
             },
           ]}
-        />
+        /> */}
       </View>
     );
   }

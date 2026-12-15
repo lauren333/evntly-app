@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Glass, ICE, WHITE, MAUVE, MAUVE_PLACEHOLDER } from "./Glass";
 
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 // Soft ice tint for panels, stronger ice for the primary button
 const FIELD_TINT = "rgba(42,159,204,0.08)";

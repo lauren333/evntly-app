@@ -23,7 +23,7 @@ import { useCallback } from 'react';
 import * as Clipboard from "expo-clipboard";
 import { Glass, ICE, WHITE, MAUVE } from "../components/Glass";
 
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 // Glass tints
 const FIELD_TINT = "rgba(42,159,204,0.08)";
@@ -404,8 +404,9 @@ export default function ProfileScreen({ navigation }) {
           <SheetRow
             label="Edit Event Preferences"
             onPress={() => {
+              console.log("Routes:", navigation.getState().routeNames);
               setProfileModalVisible(false);
-              navigation.navigate("Preferences"); // Open preferences screen
+              navigation.navigate("Preferences");
             }}
           />
           <SheetRow

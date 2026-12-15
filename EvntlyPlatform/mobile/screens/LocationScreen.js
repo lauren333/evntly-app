@@ -18,7 +18,7 @@ import { regions } from "../utils/regions";
 import { Glass, ICE, WHITE, MAUVE, MAUVE_PLACEHOLDER } from "../components/Glass";
 
 const LOCATIONS = regions.flatMap(region => region.cities);
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const FIELD_TINT = "rgba(42,159,204,0.08)";
 const SUBMIT_TINT = "rgba(42,159,204,0.9)";

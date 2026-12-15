@@ -8,7 +8,7 @@ import EditReviewModal from "../components/EditReviewModal";
 import ReviewSearchBar from "../components/ReviewSearchBar";
 import { ICE, MAUVE } from "../components/Glass";
 
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export default function ReviewsScreen({ route, navigation }) {
   const { reviews, currentUserId, user, city, genericMode } = route.params;
