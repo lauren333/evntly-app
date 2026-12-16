@@ -34,25 +34,25 @@ An event discovery and scheduling application that aggregates event data from mu
 ### Event Discovery & Details
 
 <p align="center">
-  <img src="EvntlyPlatform/docs/event-finding.gif" width="25%" />
+  <img src="EvntlyPlatform/docs/event-finding.gif" width="30%" />
 </p>
 
 ### Saved Events & Calendar Management
 
 <p align="center">
-  <img src="EvntlyPlatform/docs/saved-events-calender.gif" width="25%" />
+  <img src="EvntlyPlatform/docs/saved-events-calender.gif" width="30%" />
 </p>
 
 ### Event Reviews
 
 <p align="center">
-  <img src="EvntlyPlatform/docs/review.gif" width="25%" />
+  <img src="EvntlyPlatform/docs/review.gif" width="30%" />
 </p>
 
 ### User Profiles
 
 <p align="center">
-  <img src="EvntlyPlatform/docs/profile.gif" width="25%" />
+  <img src="EvntlyPlatform/docs/profile.gif" width="30%" />
 </p>
 
 --- 
