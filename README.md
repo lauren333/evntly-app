@@ -29,6 +29,38 @@ An event discovery and scheduling application that aggregates event data from mu
 - User reviews and ratings
 ---
 
+## Application Preview
+
+### Event Discovery & Details
+
+Search and filter events, and view event details and reviews.
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/event-finding.gif" width="48%" />
+</p>
+
+### Saved Events & Calendar Management
+
+Browse and filter saved events, view saved events in a calendar view, and add events to your personal calendar.
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/saved-events-calender.gif" width="48%" />
+</p>
+
+### Event Reviews
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/review.gif" width="48%" />
+</p>
+
+### User Profiles
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/profile.gif" width="48%" />
+</p>
+
+--- 
+
 ## Screenshots
 
 ### Event Discovery Feed & Filtering Interface

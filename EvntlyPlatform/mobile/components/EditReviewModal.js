@@ -193,7 +193,7 @@ export default function EditReviewModal({ visible, onClose, review, user, onUpda
               onPress={handleSubmit}
               style={({ pressed }) => [styles.submitWrap, pressed && { opacity: 0.85 }]}
             >
-              <Glass interactive tint={SUBMIT_TINT} style={styles.submitButton}>
+              <Glass tint={SUBMIT_TINT} style={styles.submitButton}>
                 <Text style={styles.submitText}>Submit</Text>
               </Glass>
             </Pressable>
@@ -203,7 +203,7 @@ export default function EditReviewModal({ visible, onClose, review, user, onUpda
                 onPress={handleDelete}
                 style={({ pressed }) => [styles.deleteWrap, pressed && { opacity: 0.85 }]}
               >
-                <Glass interactive tint={FIELD_TINT} style={styles.deleteButton}>
+                <Glass tint={FIELD_TINT} style={styles.deleteButton}>
                   <Ionicons name="trash-outline" size={18} color={MAUVE} />
                   <Text style={styles.deleteButtonText}>Delete review</Text>
                 </Glass>
