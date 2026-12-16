@@ -29,6 +29,34 @@ An event discovery and scheduling application that aggregates event data from mu
 - User reviews and ratings
 ---
 
+## Screenshots
+
+### Event Discovery Feed & Filtering Interface
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/event-feed.png" width="220px" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="EvntlyPlatform/docs/filtering.png" width="220px" />
+</p>
+
+### Event Detail Page & Reviews
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/event-details.png" width="22%" />
+  <img src="EvntlyPlatform/docs/event-details1.png" width="22%" />
+  <img src="EvntlyPlatform/docs/event-details2.png" width="22%" />
+</p>
+
+### Saved Events & Calendar View & Their Filtering Interface
+
+<p align="center">
+  <img src="EvntlyPlatform/docs/saved-events-calendar.png" width="22%" />
+  <img src="EvntlyPlatform/docs/saved-events-calendar1.png" width="22%" />
+  <img src="EvntlyPlatform/docs/saved-events-calendar2.png" width="22%" />
+</p>
+
+—--
+
 ## Feature Demonstrations
 
 ### Event Discovery & Details
@@ -56,36 +84,6 @@ An event discovery and scheduling application that aggregates event data from mu
 </p>
 
 --- 
-
-## Screenshots
-
-### Event Discovery Feed & Filtering Interface
-
-<p align="center">
-  <img src="EvntlyPlatform/docs/event-feed.png" width="220px" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="EvntlyPlatform/docs/filtering.png" width="220px" />
-</p>
-
-### Event Detail Page & Reviews
-
-<p align="center">
-  <img src="EvntlyPlatform/docs/event-details.png" width="22%" />
-  <img src="EvntlyPlatform/docs/event-details1.png" width="22%" />
-  <img src="EvntlyPlatform/docs/event-details2.png" width="22%" />
-</p>
-
----
-
-### Saved Events & Calendar View & Their Filtering Interface
-
-<p align="center">
-  <img src="EvntlyPlatform/docs/saved-events-calendar.png" width="22%" />
-  <img src="EvntlyPlatform/docs/saved-events-calendar1.png" width="22%" />
-  <img src="EvntlyPlatform/docs/saved-events-calendar2.png" width="22%" />
-</p>
-
-—--
 
 ## System Architecture
 
